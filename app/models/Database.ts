@@ -15,6 +15,11 @@ import Field from "./decorators/Field";
 export default class Database extends ParanoidModel {
   static modelName = "Database";
 
+  constructor(fields: Record<string, unknown>, store: DatabasesStore) {
+    super(fields, store);
+    this.initialize(fields);
+  }
+
   store: DatabasesStore;
 
   /** The anchor document's title, presented by the server for labelling. */
