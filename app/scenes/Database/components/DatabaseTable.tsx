@@ -804,7 +804,17 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: document.id, disabled: !isSortable });
+  } = useSortable({
+    id: document.id,
+    disabled: !isSortable,
+    // dnd-kit's layout-change animation measures a row before and after its
+    // index changes and corrects the difference with a scale. Wrapped cells
+    // make rows genuinely different heights, so that correction is a real
+    // scaleY — it stretches the row's text — and each index change costs a
+    // forced layout read plus two renders. The strategy's own translate
+    // already animates the reorder, so this only drops the correction.
+    animateLayoutChanges: () => false,
+  });
 
   const handleTitleDone = React.useCallback(() => {
     setIsRenaming(false);
@@ -843,7 +853,9 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
   return (
     <Row
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      // Translate, not Transform: a row is only ever displaced, never
+      // resized, and emitting a scale would deform its content
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       $dragging={isDragging}
       onKeyDown={handleKeyDown}
     >
