@@ -94,6 +94,7 @@ import { RollupHelper } from "@server/models/helpers/RollupHelper";
 import { SummaryHelper } from "@server/models/helpers/SummaryHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import TextBundleHelper from "@server/models/helpers/TextBundleHelper";
+import { renderHTMLToPDF } from "@server/utils/PDFRenderer";
 import SearchProviderManager from "@server/utils/SearchProviderManager";
 import { TextHelper } from "@server/models/helpers/TextHelper";
 import { authorize, cannot } from "@server/policies";
@@ -1136,9 +1137,29 @@ router.post(
             : null;
 
     if (format === FileOperationFormat.PDF) {
-      throw IncorrectEditionError(
-        "PDF export is not available in the community edition"
-      );
+      if (!env.PDF_EXPORT_ENABLED) {
+        throw IncorrectEditionError(
+          "PDF export is not enabled on this installation"
+        );
+      }
+      if (includeChildDocuments) {
+        throw InvalidRequestError(
+          "PDF export of nested documents is not supported"
+        );
+      }
+
+      // Rendered from the same HTML the HTML export produces, so the exported
+      // page carries the document's own print styles and diagrams.
+      const html = await DocumentHelper.toHTML(document, {
+        signedUrls,
+        centered: true,
+        includeMermaid: true,
+      });
+
+      ctx.set("Content-Type", ExportContentType.Pdf);
+      ctx.attachment(`${slugify(document.titleWithDefault)}.pdf`);
+      ctx.body = await renderHTMLToPDF(html);
+      return;
     }
 
     if (includeChildDocuments) {

@@ -36,9 +36,16 @@ COPY --from=base --chown=nodejs:nodejs $APP_PATH/package.json ./package.json
 # displayed on every copy of the work, and an image published from a fork is
 # a copy that people receive on its own, without the repository around it.
 COPY --from=base --chown=nodejs:nodejs $APP_PATH/LICENSE ./LICENSE
-# Install wget to healthcheck the server
+# wget healthchecks the server. Chromium renders PDF exports, and is only
+# pulled in when PDF_EXPORT_ENABLED is set at runtime — it is installed here
+# so that an image can serve either configuration. Point PDF_CHROMIUM_PATH
+# elsewhere, or PDF_BROWSER_WS_ENDPOINT at another container, to avoid it.
+ARG INSTALL_CHROMIUM=true
 RUN  apt-get update \
     && apt-get install -y wget \
+    && if [ "$INSTALL_CHROMIUM" = "true" ]; then \
+         apt-get install -y --no-install-recommends chromium fonts-liberation; \
+       fi \
     && rm -rf /var/lib/apt/lists/*
 
 ENV FILE_STORAGE_LOCAL_ROOT_DIR=/var/lib/outline/data

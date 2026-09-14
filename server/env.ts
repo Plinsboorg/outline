@@ -504,6 +504,35 @@ export class Environment {
   public RELEASE = this.toOptionalString(environment.RELEASE);
 
   /**
+   * Whether documents can be exported as PDF. Rendering is done by driving a
+   * Chromium over the same HTML the HTML export produces, so a Chromium must
+   * be reachable — either installed in the image at PDF_CHROMIUM_PATH, or
+   * already running and addressed by PDF_BROWSER_WS_ENDPOINT.
+   */
+  @Public
+  public PDF_EXPORT_ENABLED = this.toBoolean(
+    environment.PDF_EXPORT_ENABLED ?? "false"
+  );
+
+  /**
+   * Path to the Chromium binary used to render PDFs. Ignored when
+   * PDF_BROWSER_WS_ENDPOINT is set.
+   */
+  @IsOptional()
+  public PDF_CHROMIUM_PATH =
+    environment.PDF_CHROMIUM_PATH ?? "/usr/bin/chromium";
+
+  /**
+   * WebSocket endpoint of an already-running Chromium to render PDFs with,
+   * for keeping the browser in a container of its own. When empty a browser
+   * is launched in this process instead.
+   */
+  @IsOptional()
+  public PDF_BROWSER_WS_ENDPOINT = this.toOptionalString(
+    environment.PDF_BROWSER_WS_ENDPOINT
+  );
+
+  /**
    * A Google Analytics tracking ID, supports v3 or v4 properties.
    */
   @Public

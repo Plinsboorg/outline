@@ -15,7 +15,9 @@ import {
 } from "@shared/types";
 import { TextHelper } from "@shared/utils/TextHelper";
 import { DocumentValidation } from "@shared/validations";
+import env from "@server/env";
 import { createContext } from "@server/context";
+import * as PDFRenderer from "@server/utils/PDFRenderer";
 import { parser } from "@server/editor";
 import type { Group, User } from "@server/models";
 import {
@@ -617,6 +619,71 @@ describe("#documents.info", () => {
 describe("#documents.export", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe("pdf", () => {
+    let originalEnabled: boolean;
+
+    beforeEach(() => {
+      originalEnabled = env.PDF_EXPORT_ENABLED;
+    });
+
+    afterEach(() => {
+      env.PDF_EXPORT_ENABLED = originalEnabled;
+    });
+
+    it("should refuse when PDF export is not enabled", async () => {
+      env.PDF_EXPORT_ENABLED = false;
+      const user = await buildUser();
+      const document = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const res = await server.post("/api/documents.export", user, {
+        body: { id: document.id },
+        headers: { accept: "application/pdf" },
+      });
+      expect(res.status).toEqual(402);
+    });
+
+    it("should refuse nested documents, which render one page at a time", async () => {
+      env.PDF_EXPORT_ENABLED = true;
+      const user = await buildUser();
+      const document = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const res = await server.post("/api/documents.export", user, {
+        body: { id: document.id, includeChildDocuments: true },
+        headers: { accept: "application/pdf" },
+      });
+      expect(res.status).toEqual(400);
+    });
+
+    it("should render the document to a pdf attachment", async () => {
+      env.PDF_EXPORT_ENABLED = true;
+      const rendered = Buffer.from("%PDF-1.4 rendered");
+      const render = vi
+        .spyOn(PDFRenderer, "renderHTMLToPDF")
+        .mockResolvedValue(rendered);
+
+      const user = await buildUser();
+      const document = await buildDocument({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+      const res = await server.post("/api/documents.export", user, {
+        body: { id: document.id },
+        headers: { accept: "application/pdf" },
+      });
+
+      expect(res.status).toEqual(200);
+      expect(res.headers.get("content-type")).toContain("application/pdf");
+      expect(res.headers.get("content-disposition")).toContain(".pdf");
+      expect(Buffer.from(await res.arrayBuffer())).toEqual(rendered);
+      // the page handed to the browser is the HTML export, not markdown
+      expect(render).toHaveBeenCalledWith(expect.stringContaining("<"));
+    });
   });
 
   it("should return published document", async () => {
