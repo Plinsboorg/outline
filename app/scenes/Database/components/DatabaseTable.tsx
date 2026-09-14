@@ -759,62 +759,51 @@ function ColumnResizeHandle({
   return <ResizeGrip onPointerDown={handlePointerDown} aria-hidden />;
 }
 
-const DatabaseTableRow = observer(function DatabaseTableRow_({
-  readOnly,
+/**
+ * A row's cells, held apart from the row element itself.
+ *
+ * Every sortable row re-renders each time the dragged row crosses another,
+ * because crossing changes the transform each row carries. Only that transform
+ * changes, but rendering a row also renders a property editor per column, the
+ * title and the row menu — thirty rows of that on each crossing is what made
+ * the drag stutter. Splitting them lets the row element take its new transform
+ * while the cells, which the drag does not touch, are skipped.
+ *
+ * Still an observer, so the cells react to their own document as before.
+ */
+const DatabaseTableRowCells = observer(function DatabaseTableRowCells_({
   document,
   properties,
   titleIndex,
+  wrappedColumnIds,
+  canEditRow,
   isEditingTitle,
   onTitleDone,
-  hasControlsColumn,
-  isSortable,
-  onDelete,
   depth,
   hasSubItems,
   isExpanded,
   onToggleExpand,
+  hasControlsColumn,
+  onDelete,
   onAddSubItem,
-  wrappedColumnIds,
 }: {
-  readOnly: boolean;
   document: Document;
   properties: Property[];
   titleIndex: number;
+  wrappedColumnIds: ReadonlySet<string>;
+  canEditRow: boolean;
   isEditingTitle: boolean;
   onTitleDone: () => void;
-  hasControlsColumn: boolean;
-  isSortable: boolean;
-  onDelete?: (document: Document) => void;
   depth: number;
   hasSubItems: boolean;
   isExpanded: boolean;
   onToggleExpand: (rowId: string) => void;
+  hasControlsColumn: boolean;
+  onDelete?: (document: Document) => void;
   onAddSubItem?: (parent: Document) => void;
-  wrappedColumnIds: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
-  const can = usePolicy(document);
-  // a row of a protected view is read through, never written through
-  const canEditRow = !readOnly && can.update;
   const [isRenaming, setIsRenaming] = React.useState(false);
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: document.id,
-    disabled: !isSortable,
-    // dnd-kit's layout-change animation measures a row before and after its
-    // index changes and corrects the difference with a scale. Wrapped cells
-    // make rows genuinely different heights, so that correction is a real
-    // scaleY — it stretches the row's text — and each index change costs a
-    // forced layout read plus two renders. The strategy's own translate
-    // already animates the reorder, so this only drops the correction.
-    animateLayoutChanges: () => false,
-  });
 
   const handleTitleDone = React.useCallback(() => {
     setIsRenaming(false);
@@ -832,43 +821,8 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
     }
   };
 
-  // the grip is the row's only focusable handle, so it doubles as the row
-  // selection that Delete acts on. Keydown is taken on the row rather than the
-  // grip so it cannot shadow the drag sensor's own key handling, and the
-  // target is checked so Delete stays harmless while a cell is being edited.
-  const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key !== "Delete" && event.key !== "Backspace") {
-      return;
-    }
-    if (!onDelete || !can.delete || isDragging) {
-      return;
-    }
-    if (!(event.target as HTMLElement).hasAttribute("data-row-grip")) {
-      return;
-    }
-    event.preventDefault();
-    onDelete(document);
-  };
-
   return (
-    <Row
-      ref={setNodeRef}
-      // Translate, not Transform: a row is only ever displaced, never
-      // resized, and emitting a scale would deform its content
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      $dragging={isDragging}
-      onKeyDown={handleKeyDown}
-    >
-      {isSortable && (
-        <GripCell>
-          <RowGrip
-            {...attributes}
-            {...listeners}
-            data-row-grip=""
-            aria-label={t("Reorder row")}
-          />
-        </GripCell>
-      )}
+    <>
       {cellsWithTitle(
         properties.map((property) => (
           <Cell key={property.id} $wrap={wrappedColumnIds.has(property.id)}>
@@ -944,6 +898,119 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
           )}
         </RowControlsCell>
       )}
+    </>
+  );
+});
+
+const DatabaseTableRow = observer(function DatabaseTableRow_({
+  readOnly,
+  document,
+  properties,
+  titleIndex,
+  isEditingTitle,
+  onTitleDone,
+  hasControlsColumn,
+  isSortable,
+  onDelete,
+  depth,
+  hasSubItems,
+  isExpanded,
+  onToggleExpand,
+  onAddSubItem,
+  wrappedColumnIds,
+}: {
+  readOnly: boolean;
+  document: Document;
+  properties: Property[];
+  titleIndex: number;
+  isEditingTitle: boolean;
+  onTitleDone: () => void;
+  hasControlsColumn: boolean;
+  isSortable: boolean;
+  onDelete?: (document: Document) => void;
+  depth: number;
+  hasSubItems: boolean;
+  isExpanded: boolean;
+  onToggleExpand: (rowId: string) => void;
+  onAddSubItem?: (parent: Document) => void;
+  wrappedColumnIds: ReadonlySet<string>;
+}) {
+  const { t } = useTranslation();
+  const can = usePolicy(document);
+  // a row of a protected view is read through, never written through
+  const canEditRow = !readOnly && can.update;
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: document.id,
+    disabled: !isSortable,
+    // dnd-kit's layout-change animation measures a row before and after its
+    // index changes and corrects the difference with a scale. Wrapped cells
+    // make rows genuinely different heights, so that correction is a real
+    // scaleY — it stretches the row's text — and each index change costs a
+    // forced layout read plus two renders. The strategy's own translate
+    // already animates the reorder, so this only drops the correction.
+    animateLayoutChanges: () => false,
+  });
+
+  // the grip is the row's only focusable handle, so it doubles as the row
+  // selection that Delete acts on. Keydown is taken on the row rather than the
+  // grip so it cannot shadow the drag sensor's own key handling, and the
+  // target is checked so Delete stays harmless while a cell is being edited.
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Delete" && event.key !== "Backspace") {
+      return;
+    }
+    if (!onDelete || !can.delete || isDragging) {
+      return;
+    }
+    if (!(event.target as HTMLElement).hasAttribute("data-row-grip")) {
+      return;
+    }
+    event.preventDefault();
+    onDelete(document);
+  };
+
+  return (
+    <Row
+      ref={setNodeRef}
+      // Translate, not Transform: a row is only ever displaced, never
+      // resized, and emitting a scale would deform its content
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      $dragging={isDragging}
+      onKeyDown={handleKeyDown}
+    >
+      {isSortable && (
+        <GripCell>
+          <RowGrip
+            {...attributes}
+            {...listeners}
+            data-row-grip=""
+            aria-label={t("Reorder row")}
+          />
+        </GripCell>
+      )}
+      <DatabaseTableRowCells
+        document={document}
+        properties={properties}
+        titleIndex={titleIndex}
+        wrappedColumnIds={wrappedColumnIds}
+        canEditRow={canEditRow}
+        isEditingTitle={isEditingTitle}
+        onTitleDone={onTitleDone}
+        depth={depth}
+        hasSubItems={hasSubItems}
+        isExpanded={isExpanded}
+        onToggleExpand={onToggleExpand}
+        hasControlsColumn={hasControlsColumn}
+        onDelete={onDelete}
+        onAddSubItem={onAddSubItem}
+      />
     </Row>
   );
 });
