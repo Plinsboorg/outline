@@ -78,9 +78,7 @@ function DatabaseList({
   if (!groupProperty) {
     return (
       <Container>
-        {rows.length === 0 && (
-          <DatabaseEmptyState hasFilter={hasFilter} />
-        )}
+        {rows.length === 0 && <DatabaseEmptyState hasFilter={hasFilter} />}
         {rows.map((document) => (
           <ListRow
             key={document.id}
@@ -186,10 +184,7 @@ const ListRow = observer(function ListRow_({
         </DisclosureButton>
       )}
       {onPeekOpen ? (
-        <RowTitleButton
-          type="button"
-          onClick={() => onPeekOpen(document.id)}
-        >
+        <RowTitleButton type="button" onClick={() => onPeekOpen(document.id)}>
           {document.titleWithDefault}
         </RowTitleButton>
       ) : (

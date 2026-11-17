@@ -365,9 +365,7 @@ function DatabaseSchemaEditor({ databaseId, onSubmit }: Props) {
                       <PrefixInput
                         value={property.config?.autoNumberPrefix ?? ""}
                         placeholder={t("e.g. INV-")}
-                        maxLength={
-                          PropertyValidation.maxAutoNumberPrefixLength
-                        }
+                        maxLength={PropertyValidation.maxAutoNumberPrefixLength}
                         onChange={(ev: React.ChangeEvent<HTMLInputElement>) =>
                           updateConfig(index, {
                             autoNumberPrefix: ev.target.value || undefined,

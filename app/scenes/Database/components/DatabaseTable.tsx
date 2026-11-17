@@ -204,11 +204,15 @@ function DatabaseTable({
     return () => observer.disconnect();
   }, []);
 
+  // row reordering needs every row in the DOM, so small tables, which are
+  // the only ones that can be reordered, render in full
+  const isVirtualized = rows.length > VIRTUALIZE_THRESHOLD;
   const rowVirtualizer = useWindowVirtualizer({
     count: rows.length,
     estimateSize: () => ROW_HEIGHT,
     scrollMargin: tbodyTop,
     overscan: 5,
+    enabled: isVirtualized,
   });
   const columnCount =
     properties.length +
@@ -347,18 +351,23 @@ function DatabaseTable({
     </tr>
   );
 
-  const virtualItems = rowVirtualizer.getVirtualItems();
+  const virtualItems = isVirtualized ? rowVirtualizer.getVirtualItems() : [];
+  const renderedRows = isVirtualized
+    ? virtualItems.map((virtualRow) => rows[virtualRow.index])
+    : rows;
+  // item offsets include the scroll margin but the total size does not, so
+  // the margin is taken off the offsets before comparing them with it
+  const { scrollMargin } = rowVirtualizer.options;
   const paddingTop =
     virtualItems.length > 0
-      ? Math.max(0, virtualItems[0].start - rowVirtualizer.options.scrollMargin)
+      ? Math.max(0, virtualItems[0].start - scrollMargin)
       : 0;
   const paddingBottom =
     virtualItems.length > 0
       ? Math.max(
           0,
           rowVirtualizer.getTotalSize() -
-            rowVirtualizer.options.scrollMargin -
-            virtualItems[virtualItems.length - 1].end
+            (virtualItems[virtualItems.length - 1].end - scrollMargin)
         )
       : 0;
 
@@ -369,8 +378,7 @@ function DatabaseTable({
           <td style={{ height: paddingTop }} colSpan={columnCount} />
         </tr>
       )}
-      {virtualItems.map((virtualRow) => {
-        const document = rows[virtualRow.index];
+      {renderedRows.map((document) => {
         if (!document) {
           return null;
         }

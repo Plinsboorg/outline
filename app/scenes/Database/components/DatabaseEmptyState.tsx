@@ -17,10 +17,8 @@ export default function DatabaseEmptyState({ hasFilter }: Props) {
   const { t } = useTranslation();
 
   return (
-    <Container direction="column" align="center" justify="center" gap={8}>
-      <Heading>
-        {hasFilter ? t("No matching rows") : t("No rows yet")}
-      </Heading>
+    <Container column align="center" justify="center" gap={8}>
+      <Heading>{hasFilter ? t("No matching rows") : t("No rows yet")}</Heading>
       <Body>
         {hasFilter
           ? t("Try adjusting or clearing the active filter.")

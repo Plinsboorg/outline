@@ -9,6 +9,7 @@ import Icon from "@shared/components/Icon";
 import type { MenuItem } from "@shared/editor/types";
 import { TeamPreference } from "@shared/types";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
+import { errToString } from "@shared/utils/error";
 import { TextHelper } from "@shared/utils/TextHelper";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useCurrentUser from "~/hooks/useCurrentUser";
@@ -137,7 +138,7 @@ function useDatabaseMenuItem(): MenuItem | undefined {
       });
       history.push(database.path);
     } catch (err) {
-      toast.error(err.message);
+      toast.error(errToString(err));
     }
   }, [databases, collectionId, documentId, t]);
 

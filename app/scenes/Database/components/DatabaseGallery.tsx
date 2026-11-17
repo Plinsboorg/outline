@@ -56,28 +56,26 @@ function DatabaseGallery({
 
   return (
     <>
-      {rows.length === 0 && (
-        <DatabaseEmptyState hasFilter={hasFilter} />
-      )}
+      {rows.length === 0 && <DatabaseEmptyState hasFilter={hasFilter} />}
       <Grid>
-      {rows.map((document) => (
-        <GalleryCard
-          key={document.id}
-          document={document}
-          properties={properties}
-          isEditingTitle={document.id === newRowId}
-          onTitleDone={onNewRowDone}
-          onDelete={onDeleteRow}
-          onPeekOpen={onPeekOpen}
-        />
-      ))}
-      {onNewRow && (
-        <NewCardButton type="button" onClick={onNewRow} width="100%">
-          <PlusIcon size={18} />
-          {t("New row")}
-        </NewCardButton>
-      )}
-    </Grid>
+        {rows.map((document) => (
+          <GalleryCard
+            key={document.id}
+            document={document}
+            properties={properties}
+            isEditingTitle={document.id === newRowId}
+            onTitleDone={onNewRowDone}
+            onDelete={onDeleteRow}
+            onPeekOpen={onPeekOpen}
+          />
+        ))}
+        {onNewRow && (
+          <NewCardButton type="button" onClick={onNewRow} width="100%">
+            <PlusIcon size={18} />
+            {t("New row")}
+          </NewCardButton>
+        )}
+      </Grid>
     </>
   );
 }
@@ -120,10 +118,7 @@ const GalleryCard = observer(function GalleryCard_({
       {isEditingTitle ? (
         <RowTitleInput document={document} onDone={onTitleDone} />
       ) : onPeekOpen ? (
-        <CardTitleButton
-          type="button"
-          onClick={() => onPeekOpen(document.id)}
-        >
+        <CardTitleButton type="button" onClick={() => onPeekOpen(document.id)}>
           {document.titleWithDefault}
         </CardTitleButton>
       ) : (

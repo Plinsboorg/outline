@@ -311,7 +311,7 @@ export default class Image extends SimpleImage {
         props: {
           // An image is not text, so don't pop up the on-screen keyboard on
           // mobile while one is selected.
-          attributes: (state) =>
+          attributes: (state): Record<string, string> =>
             state.selection instanceof NodeSelection &&
             state.selection.node.type.name === "image"
               ? { inputmode: "none" }

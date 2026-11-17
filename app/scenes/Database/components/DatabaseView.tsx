@@ -1,6 +1,11 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { observer } from "mobx-react";
-import { CollapsedIcon, DatabaseIcon, SettingsIcon, SortManualIcon } from "outline-icons";
+import {
+  CollapsedIcon,
+  DatabaseIcon,
+  SettingsIcon,
+  SortManualIcon,
+} from "outline-icons";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -442,9 +447,7 @@ function DatabaseView({
                   { publish: true }
                 );
                 setRows((current) => [...(current ?? []), document]);
-                setExpandedRowIds((current) =>
-                  new Set(current).add(parent.id)
-                );
+                setExpandedRowIds((current) => new Set(current).add(parent.id));
               } catch (error) {
                 toast.error(errToString(error));
               } finally {
@@ -951,7 +954,7 @@ function DatabaseView({
       )}
 
       {boardNeedsGroupProperty ? (
-        <BoardGuidance direction="column" align="center" justify="center" gap={12}>
+        <BoardGuidance column align="center" justify="center" gap={12}>
           <DatabaseIcon size={40} color="currentColor" />
           <BoardGuidanceTitle>
             {t("Board view needs a Select property")}
@@ -1081,13 +1084,12 @@ function DatabaseView({
         </LoadMore>
       )}
 
-      {peekDocumentId &&
-        documents.get(peekDocumentId) && (
-          <RowPeekPanel
-            document={documents.get(peekDocumentId)!}
-            onClose={handlePeekClose}
-          />
-        )}
+      {peekDocumentId && documents.get(peekDocumentId) && (
+        <RowPeekPanel
+          document={documents.get(peekDocumentId)!}
+          onClose={handlePeekClose}
+        />
+      )}
     </Fade>
   );
 }
@@ -1266,8 +1268,7 @@ function SubItemDialog({
     <form onSubmit={handleSubmit}>
       <SubItemDialogBody>
         <SubItemParentLabel>
-          {t("Under")}:{" "}
-          <strong>{parentName}</strong>
+          {t("Under")}: <strong>{parentName}</strong>
         </SubItemParentLabel>
         <SubItemInput
           type="text"

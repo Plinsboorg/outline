@@ -125,7 +125,9 @@ function DatabaseBoard({
     [rows, property]
   );
 
-  if (rows.length === 0) {
+  // the columns hold the only way to add a card, so they stay on screen for
+  // an empty board whenever rows can be created
+  if (rows.length === 0 && !onNewRow) {
     return <DatabaseEmptyState hasFilter={hasFilter} />;
   }
 
@@ -298,10 +300,7 @@ const BoardCard = observer(function BoardCard_({
       {isEditingTitle ? (
         <RowTitleInput document={document} onDone={onTitleDone} />
       ) : onPeekOpen ? (
-        <CardTitleButton
-          type="button"
-          onClick={() => onPeekOpen(document.id)}
-        >
+        <CardTitleButton type="button" onClick={() => onPeekOpen(document.id)}>
           {document.titleWithDefault}
         </CardTitleButton>
       ) : (
