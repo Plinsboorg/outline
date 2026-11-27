@@ -110,6 +110,9 @@ type Props = {
   parentRowIds: ReadonlySet<string>;
   /** Ids of rows whose sub-items are currently shown. */
   expandedRowIds: ReadonlySet<string>;
+  /** The rows whose open sub-item list ends after a given row, innermost
+   * first — each gets a button to add one more sub-item. */
+  listEndsAfter: ReadonlyMap<string, Document[]>;
   /** Callback toggling a row's sub-items open or closed. */
   onToggleRowExpand: (rowId: string) => void;
   /** Callback creating a sub-item under a row; absent when not allowed. */
@@ -167,6 +170,7 @@ function DatabaseTable({
   rowDepths,
   parentRowIds,
   expandedRowIds,
+  listEndsAfter,
   onToggleRowExpand,
   onAddSubItem,
   propertiesToggle,
@@ -402,6 +406,27 @@ function DatabaseTable({
               wrappedColumnIds={wrappedColumnIds}
               onPeekOpen={onPeekOpen}
             />
+            {/* an open sub-item list gets its own footer button, so sub-items
+                can be added one after another without reaching for a menu */}
+            {onAddSubItem &&
+              listEndsAfter.get(document.id)?.map((parent) => (
+                <tr key={`add-${parent.id}`}>
+                  <NewRowCell colSpan={columnCount}>
+                    <NewRowButton
+                      type="button"
+                      onClick={() => onAddSubItem(parent)}
+                      width="100%"
+                      height={32}
+                      style={{
+                        paddingLeft: ((rowDepths.get(parent.id) ?? 0) + 1) * 20,
+                      }}
+                    >
+                      <PlusIcon size={18} />
+                      {t("New sub-item")}
+                    </NewRowButton>
+                  </NewRowCell>
+                </tr>
+              ))}
           </React.Fragment>
         );
       })}

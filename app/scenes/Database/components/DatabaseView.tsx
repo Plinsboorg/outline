@@ -424,42 +424,31 @@ function DatabaseView({
   }, []);
 
   const handleNewSubItem = React.useCallback(
-    (parent: Document) => {
-      dialogs.openModal({
-        title: t("New sub-item"),
-        content: (
-          <SubItemDialog
-            parentName={parent.titleWithDefault}
-            onConfirm={async (title) => {
-              dialogs.closeAllModals();
-              if (isCreatingRef.current) {
-                return;
-              }
-              isCreatingRef.current = true;
-              try {
-                const document = await documents.create(
-                  {
-                    title,
-                    collectionId: database.collectionId ?? undefined,
-                    databaseId: database.id,
-                    parentDocumentId: parent.id,
-                  },
-                  { publish: true }
-                );
-                setRows((current) => [...(current ?? []), document]);
-                setExpandedRowIds((current) => new Set(current).add(parent.id));
-              } catch (error) {
-                toast.error(errToString(error));
-              } finally {
-                isCreatingRef.current = false;
-              }
-            }}
-            onCancel={dialogs.closeAllModals}
-          />
-        ),
-      });
+    async (parent: Document) => {
+      if (isCreatingRef.current) {
+        return;
+      }
+      isCreatingRef.current = true;
+      try {
+        const document = await documents.create(
+          {
+            title: "",
+            collectionId: database.collectionId ?? undefined,
+            databaseId: database.id,
+            parentDocumentId: parent.id,
+          },
+          { publish: true }
+        );
+        setRows((current) => [...(current ?? []), document]);
+        setExpandedRowIds((current) => new Set(current).add(parent.id));
+        setNewRowId(document.id);
+      } catch (error) {
+        toast.error(errToString(error));
+      } finally {
+        isCreatingRef.current = false;
+      }
     },
-    [t, dialogs, documents, database]
+    [documents, database]
   );
 
   // plain-row variant for views that create without a preset group value, so
@@ -1053,6 +1042,7 @@ function DatabaseView({
           parentRowIds={rowTree.parentIds}
           expandedRowIds={expandedRowIds}
           onToggleRowExpand={handleToggleRowExpand}
+          listEndsAfter={rowTree.listEndsAfter}
           onAddSubItem={canCreateRow ? handleNewSubItem : undefined}
           propertiesToggle={
             canConfigureView && schema.length > 0 ? (
@@ -1240,92 +1230,6 @@ const DocsBacklinkBadge = styled.span`
   margin-left: auto;
   font-size: 11px;
   color: ${s("textTertiary")};
-`;
-
-/**
- * A small form shown in a modal to name a sub-item before it is created.
- * Collecting the title up-front avoids the confusing scroll-to-blank-row
- * behaviour that inline creation causes.
- */
-function SubItemDialog({
-  parentName,
-  onConfirm,
-  onCancel,
-}: {
-  parentName: string;
-  onConfirm: (title: string) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-  const [title, setTitle] = React.useState("");
-
-  const handleSubmit = (ev: React.FormEvent) => {
-    ev.preventDefault();
-    onConfirm(title.trim());
-  };
-
-  return (
-    <form onSubmit={handleSubmit}>
-      <SubItemDialogBody>
-        <SubItemParentLabel>
-          {t("Under")}: <strong>{parentName}</strong>
-        </SubItemParentLabel>
-        <SubItemInput
-          type="text"
-          autoFocus
-          placeholder={t("Name…")}
-          value={title}
-          onChange={(ev) => setTitle(ev.target.value)}
-        />
-        <SubItemDialogActions>
-          <Button type="button" onClick={onCancel} neutral>
-            {t("Cancel")}
-          </Button>
-          <Button type="submit" disabled={!title.trim()}>
-            {t("Create")}
-          </Button>
-        </SubItemDialogActions>
-      </SubItemDialogBody>
-    </form>
-  );
-}
-
-const SubItemDialogBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 0 8px;
-`;
-
-const SubItemParentLabel = styled.p`
-  margin: 0;
-  font-size: 14px;
-  color: ${s("textSecondary")};
-`;
-
-const SubItemInput = styled.input`
-  width: 100%;
-  font-size: 15px;
-  padding: 8px 10px;
-  border: 1px solid ${s("inputBorder")};
-  border-radius: 6px;
-  background: ${s("background")};
-  color: ${s("text")};
-  outline: none;
-
-  &:focus {
-    border-color: ${s("inputBorderFocused")};
-  }
-
-  &::placeholder {
-    color: ${s("placeholder")};
-  }
-`;
-
-const SubItemDialogActions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 `;
 
 export default observer(DatabaseView);

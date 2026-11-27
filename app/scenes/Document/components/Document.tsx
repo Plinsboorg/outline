@@ -340,10 +340,8 @@ function DocumentScene({
     : document.titleWithDefault;
   const favicon = hasEmojiInTitle ? emojiToUrl(document.icon!) : undefined;
 
-  const effectiveFullWidth = document.fullWidth || isDatabaseDocument;
-
   const fullWidthTransformOffsetStyle = {
-    ["--full-width-transform-offset"]: `${effectiveFullWidth && showContents ? tocOffset : 0}px`,
+    ["--full-width-transform-offset"]: `${document.fullWidth && showContents ? tocOffset : 0}px`,
   } as React.CSSProperties;
 
   return (
@@ -401,14 +399,14 @@ function DocumentScene({
             />
           )}
           <Main
-            fullWidth={effectiveFullWidth}
+            fullWidth={document.fullWidth}
             tocPosition={tocPos}
             style={fullWidthTransformOffsetStyle}
           >
             <React.Suspense
               fallback={
                 <EditorContainer
-                  docFullWidth={effectiveFullWidth}
+                  docFullWidth={document.fullWidth}
                   showContents={showContents}
                   tocPosition={tocPos}
                 >
@@ -419,7 +417,7 @@ function DocumentScene({
               <MeasuredContainer
                 name="document"
                 as={EditorContainer}
-                docFullWidth={effectiveFullWidth}
+                docFullWidth={document.fullWidth}
                 showContents={showContents}
                 tocPosition={tocPos}
               >
