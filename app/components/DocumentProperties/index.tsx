@@ -16,13 +16,16 @@ import PropertyValueEditor from "./PropertyValueEditor";
 type Props = {
   /** The document whose properties to display and edit. */
   document: Document;
+  /** Where the fields are shown: at the top of the row's own page, or in a
+   * side panel, which spaces them out as a list of its own. */
+  variant?: "page" | "panel";
 };
 
 /**
  * A panel of typed property fields shown at the top of a document when it is
  * a row of a database. Edits persist through documents.update.
  */
-function DocumentProperties({ document }: Props) {
+function DocumentProperties({ document, variant = "page" }: Props) {
   const team = useCurrentTeam();
   const { databases, users } = useStores();
   const can = usePolicy(document);
@@ -69,11 +72,13 @@ function DocumentProperties({ document }: Props) {
     }
   };
 
+  const isPanel = variant === "panel";
+
   return (
-    <Panel>
+    <Panel $panel={isPanel}>
       {schema.map((property) => (
-        <Row key={property.id}>
-          <Name type="secondary" ellipsis>
+        <Row key={property.id} $panel={isPanel}>
+          <Name type="secondary" ellipsis $panel={isPanel}>
             {property.name}
           </Name>
           <Value>
@@ -94,24 +99,36 @@ function DocumentProperties({ document }: Props) {
   );
 }
 
-const Panel = styled.div`
-  margin: -16px 0 20px;
-  border-bottom: 1px solid ${s("divider")};
-  padding-bottom: 12px;
+const Panel = styled.div<{ $panel: boolean }>`
+  ${(props) =>
+    props.$panel
+      ? ""
+      : `
+    margin: -16px 0 20px;
+    padding-bottom: 12px;
+  `}
+  border-bottom: ${(props) => (props.$panel ? "0" : "1px solid")};
+  border-color: ${s("divider")};
 `;
 
-const Row = styled.div`
+const Row = styled.div<{ $panel: boolean }>`
   display: flex;
   /* values grow downwards when they wrap, so the name stays beside the first
      line of its value rather than floating in the middle of a tall field */
   align-items: flex-start;
-  min-height: 32px;
-  gap: 8px;
+  min-height: ${(props) => (props.$panel ? 48 : 32)}px;
+  gap: ${(props) => (props.$panel ? 16 : 8)}px;
+  padding: ${(props) => (props.$panel ? "8px 0" : "0")};
+
+  & + & {
+    border-top: ${(props) => (props.$panel ? "1px solid" : "0")};
+    border-color: ${s("divider")};
+  }
 `;
 
-const Name = styled(Text)`
+const Name = styled(Text)<{ $panel: boolean }>`
   flex-shrink: 0;
-  width: 140px;
+  width: ${(props) => (props.$panel ? 120 : 140)}px;
   font-size: 14px;
   padding-top: 6px;
 `;

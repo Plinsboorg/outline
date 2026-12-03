@@ -23,6 +23,7 @@ import CollectionMenu from "~/menus/CollectionMenu";
 import DocumentMenu from "~/menus/DocumentMenu";
 import * as Scenes from "~/routes/scenes";
 import { documentEditPath } from "~/utils/routeHelpers";
+import { preventTouchContextMenu } from "~/utils/touch";
 import {
   useDragStar,
   useDropToChangeCollection,
@@ -199,7 +200,11 @@ const StarredDocumentLink = observer(function StarredDocumentLink({
   );
 
   return (
-    <Draggable ref={draggableRef} $isDragging={isDragging}>
+    <Draggable
+      ref={draggableRef}
+      $isDragging={isDragging}
+      onContextMenu={preventTouchContextMenu}
+    >
       <DocumentRow
         documentId={document.id}
         document={document}
@@ -335,7 +340,11 @@ const StarredCollectionLink = observer(function StarredCollectionLink({
 
   return (
     <SidebarContext.Provider value={sidebarContext}>
-      <Draggable ref={draggableRef} $isDragging={isDragging}>
+      <Draggable
+        ref={draggableRef}
+        $isDragging={isDragging}
+        onContextMenu={preventTouchContextMenu}
+      >
         <CollectionRow
           collection={collection}
           to={{ pathname: collection.path, state: { sidebarContext } }}

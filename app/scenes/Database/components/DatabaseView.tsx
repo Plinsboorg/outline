@@ -1,12 +1,19 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { observer } from "mobx-react";
-import { SettingsIcon, SortManualIcon } from "outline-icons";
+import {
+  CollapsedIcon,
+  DatabaseIcon,
+  SettingsIcon,
+  SortManualIcon,
+} from "outline-icons";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import styled from "styled-components";
 import { v4 as uuidv4 } from "uuid";
 import { s } from "@shared/styles";
+import { fadeAndSlideDown } from "~/styles/animations";
 import type {
   DataViewSummaries,
   DataViewSort,
@@ -42,7 +49,8 @@ import useStores from "~/hooks/useStores";
 import DatabaseBoard from "./DatabaseBoard";
 import DatabaseGallery from "./DatabaseGallery";
 import DatabaseList from "./DatabaseList";
-import DatabaseTable from "./DatabaseTable";
+import DatabaseTable, { VIRTUALIZE_THRESHOLD } from "./DatabaseTable";
+import RowPeekPanel from "./RowPeekPanel";
 import DatabaseTableFilter from "./DatabaseTableFilter";
 import DatabaseViewProperties from "./DatabaseViewProperties";
 import DatabaseViewTabs from "./DatabaseViewTabs";
@@ -74,6 +82,11 @@ type Props = {
    * protect what a document shows from being edited through it.
    */
   readOnly?: boolean;
+  /**
+   * When present, a "Documents" tab is appended to the view tab bar. Clicking
+   * it opens a slide-down panel listing the document's children and backlinks.
+   */
+  referencesDocument?: Document;
 };
 
 const DEFAULT_PAGE_SIZE = 100;
@@ -93,6 +106,7 @@ function DatabaseView({
   pageSize = DEFAULT_PAGE_SIZE,
   canEditView,
   readOnly = false,
+  referencesDocument,
 }: Props) {
   const { t } = useTranslation();
   const { databases, documents, dialogs } = useStores();
@@ -117,7 +131,43 @@ function DatabaseView({
   const [expandedRowIds, setExpandedRowIds] = React.useState<
     ReadonlySet<string>
   >(new Set());
+  const [peekDocumentId, setPeekDocumentId] = React.useState<string>();
+  const [docsOpen, setDocsOpen] = React.useState(false);
+  const [docsSearch, setDocsSearch] = React.useState("");
   const isCreatingRef = React.useRef(false);
+  const docsTabRef = React.useRef<HTMLButtonElement>(null);
+  const docsDrawerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (referencesDocument) {
+      void documents.fetchRelationships(referencesDocument.id);
+    }
+  }, [referencesDocument, documents]);
+
+  React.useEffect(() => {
+    if (!docsOpen) {
+      return;
+    }
+    const handlePointerDown = (e: PointerEvent) => {
+      if (
+        !docsTabRef.current?.contains(e.target as Node) &&
+        !docsDrawerRef.current?.contains(e.target as Node)
+      ) {
+        setDocsOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [docsOpen]);
+
+  const handlePeekOpen = React.useCallback(
+    (documentId: string) => setPeekDocumentId(documentId),
+    []
+  );
+  const handlePeekClose = React.useCallback(
+    () => setPeekDocumentId(undefined),
+    []
+  );
 
   // rows are held in local state here, so the deleted one has to be dropped
   // by hand — the store cannot reach into it
@@ -133,22 +183,38 @@ function DatabaseView({
     () => database.dataSchema ?? [],
     [database.dataSchema]
   );
-  const groupableProperties = schema.filter(isGroupableProperty);
+  const groupableProperties = React.useMemo(
+    () => schema.filter(isGroupableProperty),
+    [schema]
+  );
 
   const activeView = source.view;
   const updateView = source.updateView;
-  const orderedProperties = orderedPropertiesForView(schema, activeView);
-  const visibleProperties = visiblePropertiesForView(schema, activeView);
+
+  // useComputed wraps a MobX computed so the result is stable across React
+  // re-renders that don't touch the underlying observables (schema, view
+  // columns). This prevents every view component from re-rendering when
+  // unrelated state changes (e.g. newRowId, peekDocumentId).
+  const orderedProperties = useComputed(
+    () => orderedPropertiesForView(schema, activeView),
+    [schema, activeView]
+  );
+  const visibleProperties = useComputed(
+    () => visiblePropertiesForView(schema, activeView),
+    [schema, activeView]
+  );
 
   // where the title column sits among the visible columns of the table view —
   // it can be dragged behind property columns like any other
-  const visibleColumnIds = new Set<string>([
-    TITLE_COLUMN_ID,
-    ...visibleProperties.map((property) => property.id),
-  ]);
-  const titleIndex = normalizedColumnsForView(schema, activeView)
-    .filter((column) => visibleColumnIds.has(column.propertyId))
-    .findIndex((column) => column.propertyId === TITLE_COLUMN_ID);
+  const titleIndex = useComputed(() => {
+    const visibleColumnIds = new Set<string>([
+      TITLE_COLUMN_ID,
+      ...visibleProperties.map((property) => property.id),
+    ]);
+    return normalizedColumnsForView(schema, activeView)
+      .filter((column) => visibleColumnIds.has(column.propertyId))
+      .findIndex((column) => column.propertyId === TITLE_COLUMN_ID);
+  }, [schema, activeView, visibleProperties]);
 
   const sort: DataViewSort | undefined = activeView?.sorts?.[0];
   const filter = activeView?.filter?.conditions?.[0] as
@@ -190,6 +256,10 @@ function DatabaseView({
     activeView?.type === DataViewType.Board && groupableProperties.length === 0
       ? DataViewType.Table
       : (activeView?.type ?? DataViewType.Table);
+
+  /** True when the user has selected Board view but the schema has no Select property to group by. */
+  const boardNeedsGroupProperty =
+    activeView?.type === DataViewType.Board && groupableProperties.length === 0;
 
   // the rendered view's own filter, narrowed by anything the surface applies
   // beneath it — the saved view's filter, where this is an override of one.
@@ -397,6 +467,24 @@ function DatabaseView({
     },
     [databases, database]
   );
+
+  /** Adds a new Select property and sets it as the board's group-by — called from the Board guidance panel. */
+  const handleAddSelectForBoard = React.useCallback(async () => {
+    const existingNames = (database.dataSchema ?? []).map((p) => p.name);
+    const base = t("Status");
+    let name = base;
+    let counter = 2;
+    while (existingNames.includes(name)) {
+      name = `${base} ${counter++}`;
+    }
+    const property: Property = {
+      id: uuidv4(),
+      name,
+      type: PropertyType.Select,
+      options: [],
+    };
+    await handleAddProperty(property);
+  }, [database.dataSchema, handleAddProperty, t]);
 
   const handleUpdateProperty = React.useCallback(
     async (propertyId: string, updates: Partial<Property>) => {
@@ -646,6 +734,23 @@ function DatabaseView({
         onCreate={handleCreateView}
         onRename={handleRenameView}
         onDelete={handleDeleteView}
+        extraTabs={
+          referencesDocument &&
+          (referencesDocument.children.length > 0 ||
+            referencesDocument.backlinks.length > 0) ? (
+            <DocsTabButton
+              ref={docsTabRef}
+              type="button"
+              $active={docsOpen}
+              onClick={() => setDocsOpen((v) => !v)}
+            >
+              {t("Documents")}
+              <DocsTabArrow $open={docsOpen}>
+                <CollapsedIcon size={16} />
+              </DocsTabArrow>
+            </DocsTabButton>
+          ) : undefined
+        }
         trailing={
           <>
             {canConfigureView && (
@@ -698,6 +803,42 @@ function DatabaseView({
           </>
         }
       />
+
+      {docsOpen && referencesDocument && (
+        <DocsDrawer ref={docsDrawerRef}>
+          <DocsSearch
+            type="search"
+            placeholder={t("Search documents…")}
+            value={docsSearch}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setDocsSearch(e.target.value)
+            }
+          />
+          <DocsScrollArea>
+            {referencesDocument.children
+              .filter((node) =>
+                node.title.toLowerCase().includes(docsSearch.toLowerCase())
+              )
+              .map((node) => (
+                <DocsItem key={node.id} to={node.url}>
+                  {node.title || t("Untitled")}
+                </DocsItem>
+              ))}
+            {referencesDocument.backlinks
+              .filter((doc) =>
+                doc.titleWithDefault
+                  .toLowerCase()
+                  .includes(docsSearch.toLowerCase())
+              )
+              .map((doc) => (
+                <DocsItem key={doc.id} to={doc.path}>
+                  {doc.titleWithDefault}
+                  <DocsBacklinkBadge>{t("backlink")}</DocsBacklinkBadge>
+                </DocsItem>
+              ))}
+          </DocsScrollArea>
+        </DocsDrawer>
+      )}
 
       {toolbarVisible && (
         <Toolbar align="center" gap={8}>
@@ -801,16 +942,35 @@ function DatabaseView({
         </Toolbar>
       )}
 
-      {viewType === DataViewType.Board && boardGroupByProperty ? (
+      {boardNeedsGroupProperty ? (
+        <BoardGuidance column align="center" justify="center" gap={12}>
+          <DatabaseIcon size={40} color="currentColor" />
+          <BoardGuidanceTitle>
+            {t("Board view needs a Select property")}
+          </BoardGuidanceTitle>
+          <BoardGuidanceBody>
+            {t(
+              "Board view groups rows by a Select property. Add one to get started."
+            )}
+          </BoardGuidanceBody>
+          {canEditDatabase && (
+            <Button type="button" onClick={handleAddSelectForBoard} neutral>
+              {t("Add a Select property")}
+            </Button>
+          )}
+        </BoardGuidance>
+      ) : viewType === DataViewType.Board && boardGroupByProperty ? (
         <DatabaseBoard
           readOnly={readOnly}
           rows={orderedRows}
           properties={visibleProperties}
           groupByProperty={boardGroupByProperty}
+          hasFilter={hasFilter}
           onNewRow={canCreateRow ? handleNewRow : undefined}
           newRowId={newRowId}
           onNewRowDone={handleNewRowDone}
           onDeleteRow={readOnly ? undefined : handleDeleteRow}
+          onPeekOpen={handlePeekOpen}
         />
       ) : viewType === DataViewType.List ? (
         <DatabaseList
@@ -827,6 +987,7 @@ function DatabaseView({
           parentRowIds={rowTree.parentIds}
           expandedRowIds={expandedRowIds}
           onToggleRowExpand={handleToggleRowExpand}
+          onPeekOpen={handlePeekOpen}
         />
       ) : viewType === DataViewType.Gallery ? (
         <DatabaseGallery
@@ -837,6 +998,7 @@ function DatabaseView({
           newRowId={newRowId}
           onNewRowDone={handleNewRowDone}
           onDeleteRow={readOnly ? undefined : handleDeleteRow}
+          onPeekOpen={handlePeekOpen}
         />
       ) : (
         <DatabaseTable
@@ -869,12 +1031,18 @@ function DatabaseView({
           onMoveProperty={canConfigureView ? handleMoveProperty : undefined}
           // a sorted view derives its order from the sort, so rows can only
           // be arranged by hand while no sort is applied
-          onMoveRow={canEditDatabase && !sort ? handleMoveRow : undefined}
+          onMoveRow={
+            canEditDatabase &&
+            !sort &&
+            (rows?.length ?? 0) <= VIRTUALIZE_THRESHOLD
+              ? handleMoveRow
+              : undefined
+          }
           rowDepths={rowTree.depthById}
           parentRowIds={rowTree.parentIds}
           expandedRowIds={expandedRowIds}
-          listEndsAfter={rowTree.listEndsAfter}
           onToggleRowExpand={handleToggleRowExpand}
+          listEndsAfter={rowTree.listEndsAfter}
           onAddSubItem={canCreateRow ? handleNewSubItem : undefined}
           propertiesToggle={
             canConfigureView && schema.length > 0 ? (
@@ -889,6 +1057,7 @@ function DatabaseView({
           summaries={summaries}
           canEditSummaries={canConfigureView}
           onChangeSummary={handleChangeSummary}
+          onPeekOpen={handlePeekOpen}
         />
       )}
 
@@ -903,6 +1072,13 @@ function DatabaseView({
             {t("Load more")}
           </Button>
         </LoadMore>
+      )}
+
+      {peekDocumentId && documents.get(peekDocumentId) && (
+        <RowPeekPanel
+          document={documents.get(peekDocumentId)!}
+          onClose={handlePeekClose}
+        />
       )}
     </Fade>
   );
@@ -952,6 +1128,108 @@ const Toolbar = styled(Flex)`
 
 const LoadMore = styled(Flex)`
   margin: 12px 0;
+`;
+
+const BoardGuidance = styled(Flex)`
+  padding: 48px 24px;
+  color: ${s("textTertiary")};
+  text-align: center;
+`;
+
+const BoardGuidanceTitle = styled.h3`
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: ${s("text")};
+`;
+
+const BoardGuidanceBody = styled.p`
+  margin: 0;
+  font-size: 14px;
+  max-width: 320px;
+  color: ${s("textTertiary")};
+`;
+
+/** Documents tab — first in bar, distinct: no underline, rotating chevron. */
+const DocsTabButton = styled.button<{ $active: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: ${(props) => (props.$active ? s("text") : s("textSecondary"))};
+  border-bottom: 2px solid transparent;
+  padding: 6px 8px;
+  margin-bottom: -1px;
+  cursor: var(--pointer);
+
+  &:hover {
+    color: ${s("text")};
+  }
+`;
+
+const DocsTabArrow = styled.span<{ $open: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  color: ${s("textTertiary")};
+  transition: transform 150ms ease;
+  transform: rotate(${(props) => (props.$open ? "0deg" : "-90deg")});
+`;
+
+/** Slide-down panel that lists child documents and backlinks. */
+const DocsDrawer = styled.div`
+  border: 1px solid ${s("divider")};
+  border-radius: 8px;
+  margin-bottom: 12px;
+  animation: ${fadeAndSlideDown} 120ms ease;
+  overflow: hidden;
+`;
+
+const DocsSearch = styled.input`
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 1px solid ${s("divider")};
+  background: ${s("background")};
+  color: ${s("text")};
+  font-size: 14px;
+  outline: none;
+
+  &::placeholder {
+    color: ${s("placeholder")};
+  }
+`;
+
+const DocsScrollArea = styled.div`
+  max-height: 240px;
+  overflow-y: auto;
+`;
+
+const DocsItem = styled(Link)`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 14px;
+  color: ${s("text")};
+
+  &:hover {
+    background: ${s("listItemHoverBackground")};
+  }
+
+  &:not(:last-child) {
+    border-bottom: 1px solid ${s("divider")};
+  }
+`;
+
+const DocsBacklinkBadge = styled.span`
+  margin-left: auto;
+  font-size: 11px;
+  color: ${s("textTertiary")};
 `;
 
 export default observer(DatabaseView);

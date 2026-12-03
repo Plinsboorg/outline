@@ -1,5 +1,6 @@
 import type { BackendFactory } from "dnd-core";
 import { HTML5Backend } from "react-dnd-html5-backend";
+import { TouchBackend } from "react-dnd-touch-backend";
 
 /**
  * react-dnd's HTML5 backend installs global drag listeners on `window` in both
@@ -41,6 +42,10 @@ const isFileOverDropArea = (event: DragEvent): boolean =>
  * An HTML5 drag-and-drop backend that ignores drag events originating within the
  * rich text editor so that ProseMirror can handle them itself.
  *
+ * Touch devices fire no HTML5 drag events, so there the touch backend is used
+ * instead, which starts a drag on a long press. It never sees the editor's
+ * native drag events either, so it needs none of the wrapping below.
+ *
  * @param manager The drag-and-drop manager.
  * @param context The global context.
  * @param options Backend options.
@@ -51,6 +56,23 @@ export const EditorAwareHTML5Backend: BackendFactory = (
   context,
   options
 ) => {
+  // a phone or tablet, where the primary pointer is a finger
+  const isTouch =
+    typeof window !== "undefined" &&
+    ("ontouchstart" in window || navigator.maxTouchPoints > 0) &&
+    window.matchMedia("(pointer: coarse)").matches;
+
+  if (isTouch) {
+    return TouchBackend(manager, context, {
+      ...options,
+      // a drag starts only after the finger is held still, so a plain swipe
+      // keeps scrolling the sidebar
+      delayTouchStart: 400,
+      ignoreContextMenu: true,
+      enableMouseEvents: false,
+    });
+  }
+
   const backend = HTML5Backend(manager, context, options);
   const monitor = manager.getMonitor();
 

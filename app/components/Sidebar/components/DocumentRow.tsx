@@ -20,6 +20,7 @@ import SidebarLink from "./SidebarLink";
 import type { SidebarContextType } from "./SidebarContext";
 import { useSidebarContext } from "./SidebarContext";
 import type { ActionFactory, ActionWithChildren } from "~/types";
+import { preventTouchContextMenu } from "~/utils/touch";
 
 export type DocumentRowProps = {
   /** Document identifier for policy, prefetch and import. */
@@ -295,6 +296,7 @@ function DocumentRow({
           $isDragging={isDragging}
           $isMoving={isMoving}
           onKeyDown={handleKeyDown}
+          onContextMenu={preventTouchContextMenu}
         >
           {dropToReparentRef ? (
             <div ref={dropToReparentRef}>{withImport}</div>
@@ -332,6 +334,15 @@ const Draggable = styled.div<{ $isDragging?: boolean; $isMoving?: boolean }>`
   transition: opacity 250ms ease;
   opacity: ${(props) => (props.$isDragging || props.$isMoving ? 0.1 : 1)};
   pointer-events: ${(props) => (props.$isMoving ? "none" : "inherit")};
+
+  /* a long press starts a drag on touch screens, so it must not also open
+     the link preview or select text */
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: pan-y;
+  }
 `;
 
 export default observer(DocumentRow);

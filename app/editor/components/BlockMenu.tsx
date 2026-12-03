@@ -3,10 +3,12 @@ import { cloneDeep } from "es-toolkit/compat";
 import { observer } from "mobx-react";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import Icon from "@shared/components/Icon";
 import type { MenuItem } from "@shared/editor/types";
 import { TeamPreference } from "@shared/types";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
+import { errToString } from "@shared/utils/error";
 import { TextHelper } from "@shared/utils/TextHelper";
 import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useCurrentUser from "~/hooks/useCurrentUser";
@@ -107,13 +109,48 @@ function useTemplateMenuItem(): MenuItem | undefined {
 
 /**
  * Hook that returns a database menu item with children for inserting an
- * inline database block, or undefined when the feature is disabled or no
- * databases exist.
+ * inline database block. Always includes a "New database" option when the
+ * feature is enabled — it creates a database under the current document and
+ * embeds it in place — plus a child per existing database.
+ *
+ * Returns undefined only when the feature is disabled for the team.
  */
 function useDatabaseMenuItem(): MenuItem | undefined {
   const { t } = useTranslation();
   const team = useCurrentTeam({ rejectOnEmpty: false });
-  const { databases } = useStores();
+  const { databases, documents, ui } = useStores();
+  const editor = useEditor();
+  const documentId = editor.props.id;
+  const document = documentId ? documents.get(documentId) : undefined;
+
+  const handleCreateDatabase = useCallback(async () => {
+    // the new database lives under the document being edited, so it moves
+    // and is shared with it. Drafts cannot have children, and editors outside
+    // a document such as a collection overview have none, so those fall back
+    // to the root of the collection in view.
+    const parentDocumentId =
+      document && !document.isDraft ? document.id : undefined;
+    const collectionId = parentDocumentId
+      ? undefined
+      : (document?.collectionId ?? ui.activeCollectionId);
+
+    if (!parentDocumentId && !collectionId) {
+      toast.error(t("Publish the document to add a database to it"));
+      return;
+    }
+
+    try {
+      const database = await databases.create({
+        collectionId: collectionId ?? undefined,
+        parentDocumentId,
+        name: t("Untitled database"),
+      });
+      // embed a view of it where the menu was opened
+      editor.commands.database({ databaseId: database.id });
+    } catch (err) {
+      toast.error(errToString(err));
+    }
+  }, [databases, document, editor, ui, t]);
 
   return useMemo(() => {
     if (!team?.getPreference(TeamPreference.DocumentDatabases)) {
@@ -121,24 +158,30 @@ function useDatabaseMenuItem(): MenuItem | undefined {
     }
 
     const available = databases.orderedData;
-    if (available.length === 0) {
-      return undefined;
-    }
 
     return {
       name: "noop",
       title: t("Database"),
       icon: <DatabaseIcon />,
       keywords: "database table rows",
-      children: available.map((database) => ({
-        name: "database",
-        title: database.name,
-        icon: <DatabaseIcon />,
-        keywords: database.name,
-        attrs: { databaseId: database.id },
-      })),
+      children: [
+        {
+          name: "noop",
+          title: t("New database"),
+          icon: <DatabaseIcon />,
+          keywords: "new create database",
+          onClick: handleCreateDatabase,
+        },
+        ...available.map((database) => ({
+          name: "database",
+          title: database.name,
+          icon: <DatabaseIcon />,
+          keywords: database.name,
+          attrs: { databaseId: database.id },
+        })),
+      ],
     } satisfies MenuItem;
-  }, [team, databases.orderedData, t]);
+  }, [team, databases.orderedData, handleCreateDatabase, t]);
 }
 
 type Props = Omit<SuggestionsMenuProps, "renderMenuItem" | "items"> &

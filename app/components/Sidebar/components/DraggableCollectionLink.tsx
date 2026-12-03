@@ -11,6 +11,7 @@ import type Document from "~/models/Document";
 import CollectionIcon from "~/components/Icons/CollectionIcon";
 import { useActiveSidebarContext } from "~/hooks/useActiveSidebarContext";
 import useStores from "~/hooks/useStores";
+import { preventTouchContextMenu } from "~/utils/touch";
 import type { DragObject } from "../hooks/useDragAndDrop";
 import CollectionLink from "./CollectionLink";
 import DropCursor from "./DropCursor";
@@ -119,6 +120,7 @@ function DraggableCollectionLink({
         key={collection.id}
         ref={dragToReorderCollection}
         $isDragging={isDragging}
+        onContextMenu={preventTouchContextMenu}
       >
         <CollectionLink
           collection={collection}

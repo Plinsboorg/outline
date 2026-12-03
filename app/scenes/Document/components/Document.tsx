@@ -433,9 +433,6 @@ function DocumentScene({
                     <Notices document={document} readOnly={readOnly} />
                     <DatabaseDocumentTitle document={document} />
                     <DocumentDatabase document={document} />
-                    <ReferencesWrapper>
-                      <References document={document} />
-                    </ReferencesWrapper>
                   </>
                 ) : (
                   <>
