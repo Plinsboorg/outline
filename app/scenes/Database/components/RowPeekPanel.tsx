@@ -53,7 +53,7 @@ function RowPeekPanel({ document, onClose }: Props) {
             </Actions>
           </Header>
           <Body>
-            <DocumentProperties document={document} />
+            <DocumentProperties document={document} variant="panel" />
           </Body>
         </Panel>
       </Backdrop>
@@ -107,15 +107,16 @@ const Header = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 12px 12px 12px 20px;
+  min-height: 60px;
   border-bottom: 1px solid ${s("divider")};
   flex-shrink: 0;
 `;
 
 const Title = styled.h2`
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   color: ${s("text")};
   overflow: hidden;
@@ -148,7 +149,7 @@ const Body = styled.div`
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 16px;
+  padding: 8px 20px 24px;
 `;
 
 export default observer(RowPeekPanel);

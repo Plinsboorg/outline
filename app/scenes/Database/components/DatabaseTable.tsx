@@ -1167,6 +1167,10 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
 
 const ScrollContainer = styled.div`
   overflow-x: auto;
+  /* the header cells' absolutely positioned grips otherwise count towards the
+     page's scrollable width in Chromium, so on a phone the whole page could
+     be swiped sideways past the table */
+  contain: paint;
   border-top: 1px solid ${s("divider")};
 `;
 
