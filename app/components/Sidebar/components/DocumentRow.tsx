@@ -20,6 +20,7 @@ import SidebarLink from "./SidebarLink";
 import type { SidebarContextType } from "./SidebarContext";
 import { useSidebarContext } from "./SidebarContext";
 import type { ActionFactory, ActionWithChildren } from "~/types";
+import { preventTouchContextMenu } from "~/utils/touch";
 
 export type DocumentRowProps = {
   /** Document identifier for policy, prefetch and import. */
@@ -295,6 +296,7 @@ function DocumentRow({
           $isDragging={isDragging}
           $isMoving={isMoving}
           onKeyDown={handleKeyDown}
+          onContextMenu={preventTouchContextMenu}
         >
           {dropToReparentRef ? (
             <div ref={dropToReparentRef}>{withImport}</div>
