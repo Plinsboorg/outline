@@ -4,10 +4,12 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
-import { s } from "@shared/styles";
+import breakpoint from "styled-components-breakpoint";
+import { depths, s } from "@shared/styles";
 import type Document from "~/models/Document";
 import DocumentProperties from "~/components/DocumentProperties";
 import NudeButton from "~/components/NudeButton";
+import { Portal } from "~/components/Portal";
 import { fadeInAndSlideLeft } from "~/styles/animations";
 
 interface Props {
@@ -36,49 +38,69 @@ function RowPeekPanel({ document, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <Backdrop onClick={onClose}>
-      <Panel onClick={(e) => e.stopPropagation()}>
-        <Header>
-          <Title>{document.titleWithDefault}</Title>
-          <Actions>
-            <OpenFullPage to={document.path}>
-              {t("Open full page")} →
-            </OpenFullPage>
-            <NudeButton onClick={onClose} aria-label={t("Close")}>
-              <CloseIcon size={20} />
-            </NudeButton>
-          </Actions>
-        </Header>
-        <Body>
-          <DocumentProperties document={document} />
-        </Body>
-      </Panel>
-    </Backdrop>
+    <Portal>
+      <Backdrop onClick={onClose}>
+        <Panel onClick={(e) => e.stopPropagation()}>
+          <Header>
+            <Title>{document.titleWithDefault}</Title>
+            <Actions>
+              <OpenFullPage to={document.path}>
+                {t("Open full page")} →
+              </OpenFullPage>
+              <CloseButton onClick={onClose} aria-label={t("Close")} size={36}>
+                <CloseIcon size={24} />
+              </CloseButton>
+            </Actions>
+          </Header>
+          <Body>
+            <DocumentProperties document={document} />
+          </Body>
+        </Panel>
+      </Backdrop>
+    </Portal>
   );
 }
 
+// above the app header and sidebars, which would otherwise cover the
+// panel's own header on small screens
 const Backdrop = styled.div`
   position: fixed;
   inset: 0;
-  z-index: 100;
-  background: transparent;
+  z-index: ${depths.overlay};
+  background: rgba(0, 0, 0, 0.4);
+
+  ${breakpoint("tablet")`
+    background: transparent;
+  `};
 `;
 
+// a full-screen sheet on phones, a side panel from tablet width up
 const Panel = styled.div`
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 380px;
-  max-width: 90vw;
+  left: 0;
+  width: 100%;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
   background: ${s("background")};
-  border-left: 1px solid ${s("divider")};
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   animation: ${fadeInAndSlideLeft} 150ms ease-out;
-  z-index: 101;
+
+  ${breakpoint("tablet")`
+    left: auto;
+    width: 380px;
+    max-width: 90vw;
+    border-left: 1px solid ${s("divider")};
+    box-shadow: -4px 0 24px rgba(0, 0, 0, 0.08);
+  `};
+`;
+
+const CloseButton = styled(NudeButton)`
+  flex-shrink: 0;
 `;
 
 const Header = styled.div`
@@ -124,6 +146,8 @@ const OpenFullPage = styled(Link)`
 const Body = styled.div`
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 16px;
 `;
 
