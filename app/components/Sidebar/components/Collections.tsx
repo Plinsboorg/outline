@@ -1,7 +1,6 @@
 import fractionalIndex from "fractional-index";
 import { observer } from "mobx-react";
 import { useEffect, useMemo } from "react";
-import { useDrop } from "react-dnd";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { TeamPreference } from "@shared/types";
@@ -10,7 +9,9 @@ import Flex from "~/components/Flex";
 import Error from "~/components/List/Error";
 import PaginatedList from "~/components/PaginatedList";
 import { createCollection } from "~/actions/definitions/collections";
+import { useActiveSidebarContext } from "~/hooks/useActiveSidebarContext";
 import useStores from "~/hooks/useStores";
+import { useDropRef } from "~/components/DragAndDrop";
 import type { DragObject } from "../hooks/useDragAndDrop";
 import DraggableCollectionLink from "./DraggableCollectionLink";
 import DropCursor from "./DropCursor";
@@ -23,8 +24,11 @@ import SidebarLink from "./SidebarLink";
 import Text from "@shared/components/Text";
 import usePolicy from "~/hooks/usePolicy";
 
+const headerActions = [createCollection];
+
 function Collections() {
-  const { documents, auth, collections, databases, policies } = useStores();
+  const { auth, collections, databases, policies, ui } = useStores();
+  const activeSidebarContext = useActiveSidebarContext() ?? "collections";
   const { t } = useTranslation();
   const can = usePolicy(auth.team?.id);
   const orderedCollections = collections.allActive;
@@ -50,7 +54,7 @@ function Collections() {
   const [
     { isCollectionDropping, isDraggingAnyCollection },
     dropToReorderCollection,
-  ] = useDrop({
+  ] = useDropRef({
     accept: "collection",
     drop: async (item: DragObject) => {
       void collections.move(
@@ -70,12 +74,22 @@ function Collections() {
   return (
     <SidebarContext.Provider value="collections">
       <Flex column>
-        <Header id="collections" title={t("Collections")}>
+        <Header
+          id="collections"
+          title={t("Collections")}
+          actions={headerActions}
+          primaryAction={createCollection}
+        >
           <Relative>
             <PaginatedList<Collection>
               options={params}
               aria-label={t("Collections")}
               items={orderedCollections}
+              activeItemId={
+                activeSidebarContext === "collections"
+                  ? ui.activeCollectionId
+                  : undefined
+              }
               loading={<PlaceholderCollections />}
               heading={
                 isDraggingAnyCollection ? (
@@ -105,7 +119,6 @@ function Collections() {
                 <DraggableCollectionLink
                   key={item.id}
                   collection={item}
-                  activeDocument={documents.active}
                   belowCollection={orderedCollections[index + 1]}
                 />
               )}

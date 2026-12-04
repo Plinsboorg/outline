@@ -14,7 +14,7 @@ export interface ConvertResult {
   text: string;
   /** The document content as Prosemirror. */
   doc: Node;
-  /** The extracted title (from H1 heading if present). */
+  /** The extracted title (from frontmatter or H1 heading if present). */
   title: string;
   /** The extracted emoji/icon from start of document. */
   icon?: string;
@@ -24,8 +24,8 @@ export interface ConvertResult {
 
 export interface ConvertOptions {
   /**
-   * Whether to extract YAML frontmatter from markdown content instead of
-   * converting it to a YAML codeblock (defaults to false).
+   * Whether to return YAML frontmatter from markdown content as parsed data
+   * (defaults to false). It is stripped from the body either way.
    */
   extractFrontmatter?: boolean;
   /**
@@ -55,9 +55,8 @@ export class DocumentConverter extends BaseConverter {
    *   set false for sources where the filename is authoritative and the first
    *   heading must remain part of the content (e.g. Slab).
    * @param options.extractFrontmatter Whether YAML frontmatter is returned as
-   *   parsed data instead of being rendered into the body as a codeblock.
-   *   Defaults to false; set true where the frontmatter carries document
-   *   properties rather than prose.
+   *   parsed data. Defaults to false; set true where the frontmatter carries
+   *   document properties. It is stripped from the body either way.
    * @returns The converted document with text, data, title, and icon.
    */
   public static async convert(
@@ -69,31 +68,59 @@ export class DocumentConverter extends BaseConverter {
     const { extractTitle = true, extractFrontmatter = false } = options;
     let doc: Node;
     let frontmatter: Record<string, unknown> | undefined;
+    let title = "";
+    let icon: string | undefined;
+    let frontmatterTitle: string | undefined;
 
     // Route to appropriate conversion method
     const html = await this.convertToHtml(content, fileName, mimeType);
     if (html !== undefined) {
       doc = await this.htmlToProsemirror(html);
     } else {
-      let markdown = await this.convertToMarkdown(content, fileName, mimeType, {
-        // Extraction wants the frontmatter as data, so it must survive the
-        // conversion to markdown rather than becoming a codeblock there.
-        renderFrontmatter: !extractFrontmatter,
-      });
-
-      if (extractFrontmatter) {
-        const parsed = parseFrontmatter(markdown);
-        frontmatter = parsed.data;
-        markdown = parsed.content;
+      // A title in YAML frontmatter is authoritative over any heading. The
+      // prefix check avoids stringifying binary buffers (e.g. pdf, textpack).
+      const hasFrontmatterPrefix =
+        typeof content === "string"
+          ? content.startsWith("---\n")
+          : content.subarray(0, 4).toString("utf8") === "---\n";
+      if (hasFrontmatterPrefix) {
+        const raw = this.bufferToString(content);
+        // Extraction wants the frontmatter as data; it is stripped from the
+        // body below either way.
+        if (extractFrontmatter) {
+          frontmatter = parseFrontmatter(raw).data;
+        }
+        const parsedFrontmatter = this.parseFrontmatter(raw);
+        if (
+          typeof parsedFrontmatter?.title === "string" &&
+          parsedFrontmatter.title.trim()
+        ) {
+          frontmatterTitle = parsedFrontmatter.title.trim();
+          const { emoji, rest } = splitLeadingEmoji(frontmatterTitle);
+          title = rest;
+          icon = emoji;
+        }
       }
 
+      const markdown = await this.convertToMarkdown(
+        content,
+        fileName,
+        mimeType
+      );
       doc = ProsemirrorHelper.toProsemirror(markdown);
     }
 
+    // A leading H1 that repeats the frontmatter title is a duplicate of it.
+    if (frontmatterTitle && extractTitle) {
+      const firstChild = doc.firstChild;
+      const headingText = firstChild?.textContent.trim();
+      if (headingText === frontmatterTitle || headingText === title) {
+        doc = ProsemirrorHelper.removeFirstHeading(doc);
+      }
+    }
+
     // Extract title from first H1 heading
-    let title = "";
-    let icon: string | undefined;
-    if (extractTitle) {
+    if (!title && extractTitle) {
       const headings = ProsemirrorHelper.getHeadings(doc);
       if (headings.length > 0 && headings[0].level === 1) {
         // An emoji leading the title becomes the document's icon, matching how
@@ -239,10 +266,8 @@ export class DocumentConverter extends BaseConverter {
   private static async convertToMarkdown(
     content: Buffer | string,
     fileName: string,
-    mimeType: string,
-    options: { renderFrontmatter?: boolean } = {}
+    mimeType: string
   ): Promise<string> {
-    const { renderFrontmatter = true } = options;
     let markdown: string;
 
     switch (mimeType) {
@@ -276,8 +301,7 @@ export class DocumentConverter extends BaseConverter {
       }
     }
 
-    // Process frontmatter and convert it to a YAML codeblock
-    return renderFrontmatter ? this.processFrontmatter(markdown) : markdown;
+    return this.stripFrontmatter(markdown);
   }
 
   /**

@@ -34,10 +34,11 @@ export default class S3Storage extends BaseStorage {
       Key: key,
       Conditions: compact([
         ["content-length-range", 0, maxUploadSize],
-        ["starts-with", "$Content-Type", contentType],
         ["starts-with", "$Cache-Control", ""],
       ]),
+      // Each field is signed as an exact-match condition.
       Fields: {
+        "Content-Type": contentType,
         "Content-Disposition": this.getContentDisposition(
           contentType,
           AttachmentHelper.parseKey(key).fileName
@@ -181,7 +182,20 @@ export default class S3Storage extends BaseStorage {
         Body: body,
       },
     });
-    await upload.done();
+    try {
+      await upload.done();
+    } catch (err) {
+      // The SDK error stack has only SDK frames, so wrap it to name the S3
+      // operation and keep the caller stack.
+      const error = toError(err);
+      const status = this.getHttpStatusCode(error);
+      throw Object.assign(
+        new Error(
+          `S3 upload failed: ${error.name}${status ? ` (HTTP ${status})` : ""}`
+        ),
+        { cause: error }
+      );
+    }
 
     const endpoint = this.getPublicEndpoint(true);
     return `${endpoint}/${key}`;

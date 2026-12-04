@@ -54,11 +54,10 @@ await import("@server/storage/database");
 // files with bare imports (e.g. `@server/...`), so we use Vite's
 // import.meta.glob to load them through the Vite resolver instead.
 const { PluginManager } = await import("@server/utils/PluginManager");
-const pluginModules = import.meta.glob(
+import.meta.glob(
   ["../../plugins/*/server/*.{js,ts}", "!**/*.test.*", "!**/schema.*"],
   { eager: true }
 );
-void pluginModules;
 // Mark as loaded so PluginManager.loadPlugins() (which uses require()) is a
 // no-op during tests.
 (PluginManager as unknown as { loaded: boolean }).loaded = true;
@@ -68,6 +67,15 @@ void pluginModules;
 // scheduling alone stays a no-op, as it is when the queue has no processor.
 const { BaseTask: BaseTaskClass } =
   await import("@server/queues/tasks/base/BaseTask");
+
+// Module-level code in a test file, such as building the web service, must
+// see the same environment whether or not the module registry is shared with
+// the previous file in the worker, so the URL is restored after each file.
+const defaultUrl = env.URL;
+
+afterAll(() => {
+  env.URL = sharedEnv.URL = defaultUrl;
+});
 
 beforeEach(() => {
   env.URL = sharedEnv.URL = "https://app.outline.dev";
