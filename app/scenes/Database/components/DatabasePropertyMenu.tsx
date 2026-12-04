@@ -31,6 +31,7 @@ import {
   PopoverTrigger,
 } from "~/components/primitives/Popover";
 import useStores from "~/hooks/useStores";
+import { isCoarsePointer } from "~/utils/touch";
 import PropertyPickerStep from "./PropertyPickerStep";
 
 type Props = {
@@ -60,6 +61,10 @@ type Props = {
   onDelete?: () => void;
   /** The header content acting as the menu trigger. */
   children: React.ReactNode;
+  /** Whether the menu is open, when the header controls it. */
+  open?: boolean;
+  /** Callback when the menu opens or closes. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 /** The steps the menu can show, beyond the menu itself. */
@@ -70,7 +75,8 @@ const ALL_ROWS = "all";
 
 /**
  * The settings menu of a table column, opened by clicking its header: rename
- * inline, sort the view, hide the property, edit select options and their
+ * inline (on touch screens the name field waits for a tap of its own, so the
+ * keyboard does not open with the menu), sort the view, hide the property, edit select options and their
  * colors, configure a relation, or delete the property from the schema.
  *
  * The choices that are a list of their own — the database a relation points
@@ -90,10 +96,17 @@ function DatabasePropertyMenu({
   onToggleWrap,
   onDelete,
   children,
+  open,
+  onOpenChange,
 }: Props) {
   const { t } = useTranslation();
   const { databases } = useStores();
-  const [isOpen, setIsOpen] = React.useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
+  const isOpen = open ?? uncontrolledOpen;
+  const setIsOpen = (next: boolean) => {
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [step, setStep] = React.useState<Step>("menu");
   const [name, setName] = React.useState(property.name);
   const [prefix, setPrefix] = React.useState("");
@@ -238,6 +251,23 @@ function DatabasePropertyMenu({
         aria-label={property.name}
         width={280}
         shrink
+        // on a touch screen focusing the name field would raise the keyboard
+        // over the menu; it is focused when tapped instead
+        onOpenAutoFocus={(ev) => {
+          if (isCoarsePointer()) {
+            ev.preventDefault();
+          }
+        }}
+        // the column's grip shows while the menu is open, and grabbing it must
+        // not close the menu before the drag has started
+        onInteractOutside={(ev) => {
+          if (
+            ev.target instanceof Element &&
+            ev.target.closest("[data-column-grip]")
+          ) {
+            ev.preventDefault();
+          }
+        }}
       >
         <Content>
           {step === "target" ? (

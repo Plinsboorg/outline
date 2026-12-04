@@ -5,6 +5,7 @@ import {
   PointerSensor,
   closestCenter,
   useSensor,
+  useDndMonitor,
   useSensors,
 } from "@dnd-kit/core";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
@@ -546,6 +547,28 @@ function DatabaseTable({
  * One column header: the property name, opening the property settings menu on
  * click, with a grip along the top edge to drag the column to a new position.
  */
+/**
+ * Open state of a column's settings menu. The column's grip is shown while the
+ * menu is open, so on a touch screen it can be found and grabbed; the menu
+ * closes once that column starts being dragged.
+ *
+ * @param columnId The id of the column the menu belongs to.
+ * @returns Whether the menu is open, and a setter for it.
+ */
+function useColumnMenuState(
+  columnId: string
+): [boolean, (open: boolean) => void] {
+  const [isOpen, setOpen] = React.useState(false);
+  useDndMonitor({
+    onDragStart: ({ active }) => {
+      if (active.id === columnId) {
+        setOpen(false);
+      }
+    },
+  });
+  return [isOpen, setOpen];
+}
+
 function DatabaseTableHeader({
   databaseId,
   property,
@@ -585,6 +608,7 @@ function DatabaseTableHeader({
     activeIndex,
     overIndex,
   } = useSortable({ id: property.id, disabled: !isSortable });
+  const [isMenuOpen, setMenuOpen] = useColumnMenuState(property.id);
 
   // columns do not slide out of the way while dragging — the insertion point
   // is shown as a line on the edge of the column being dropped onto instead
@@ -624,6 +648,8 @@ function DatabaseTableHeader({
         <ColumnGrip
           {...attributes}
           {...listeners}
+          data-column-grip
+          $menuOpen={isMenuOpen || isDragging}
           aria-label={t("Reorder column")}
           onClick={(ev: React.MouseEvent) => ev.stopPropagation()}
         />
@@ -650,6 +676,8 @@ function DatabaseTableHeader({
           wrap={wrap}
           onToggleWrap={onToggleWrap}
           onDelete={() => onDeleteProperty(property.id)}
+          open={isMenuOpen}
+          onOpenChange={setMenuOpen}
         >
           {headerContent}
         </DatabasePropertyMenu>
@@ -745,6 +773,7 @@ function DatabaseTableTitleHeader({
     activeIndex,
     overIndex,
   } = useSortable({ id: TITLE_COLUMN_ID, disabled: !isSortable });
+  const [isMenuOpen, setMenuOpen] = useColumnMenuState(TITLE_COLUMN_ID);
 
   const isDropTarget = activeIndex !== -1 && overIndex === index && !isDragging;
   const dropSide = isDropTarget
@@ -787,6 +816,8 @@ function DatabaseTableTitleHeader({
         <ColumnGrip
           {...attributes}
           {...listeners}
+          data-column-grip
+          $menuOpen={isMenuOpen || isDragging}
           aria-label={t("Reorder column")}
           onClick={(ev: React.MouseEvent) => ev.stopPropagation()}
         />
@@ -807,6 +838,8 @@ function DatabaseTableTitleHeader({
           onSetSort={(direction) => onSetSort(TITLE_COLUMN_ID, direction)}
           wrap={wrap}
           onToggleWrap={onToggleWrap}
+          open={isMenuOpen}
+          onOpenChange={setMenuOpen}
         >
           {headerContent}
         </DatabasePropertyMenu>
@@ -1328,7 +1361,9 @@ const RowGrip = styled.button.attrs({ type: "button" })`
   }
 `;
 
-const ColumnGrip = styled.button.attrs({ type: "button" })`
+const ColumnGrip = styled.button.attrs({ type: "button" })<{
+  $menuOpen: boolean;
+}>`
   ${grip}
   position: absolute;
   top: 2px;
@@ -1337,9 +1372,40 @@ const ColumnGrip = styled.button.attrs({ type: "button" })`
   width: 16px;
   height: 4px;
   z-index: 2;
+  /* a drag, not a scroll of the table, when grabbed with a finger */
+  touch-action: none;
+  opacity: ${(props) => (props.$menuOpen ? 1 : 0)};
 
   ${HeaderCell}:hover & {
     opacity: 1;
+  }
+
+  /* on touch screens there is no hover to reveal the grip, so it shows only
+     while the column's menu is open, as a target large enough for a finger */
+  @media (pointer: coarse) {
+    display: ${(props) => (props.$menuOpen ? "block" : "none")};
+    top: 0;
+    width: 56px;
+    height: 24px;
+    opacity: 1;
+
+    &,
+    &:hover,
+    &:focus-visible {
+      background: transparent;
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 36px;
+      height: 6px;
+      border-radius: 3px;
+      background: ${s("accent")};
+    }
   }
 `;
 
