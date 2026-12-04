@@ -185,10 +185,10 @@ const ListRow = observer(function ListRow_({
       )}
       {onPeekOpen ? (
         <RowTitleButton type="button" onClick={() => onPeekOpen(document.id)}>
-          {document.titleWithDefault}
+          {document.displayTitle}
         </RowTitleButton>
       ) : (
-        <RowTitle to={document.path}>{document.titleWithDefault}</RowTitle>
+        <RowTitle to={document.path}>{document.displayTitle}</RowTitle>
       )}
       <RowValues>
         {properties.map((property) => {

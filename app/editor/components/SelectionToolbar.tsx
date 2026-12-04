@@ -298,7 +298,6 @@ export const SelectionToolbar = observer(function SelectionToolbar(
                   uploadFile,
                   onFileUploadStart: uploadProps.onFileUploadStart,
                   onFileUploadStop: uploadProps.onFileUploadStop,
-                  onFileUploadProgress: uploadProps.onFileUploadProgress,
                   onNotice: uploadProps.onNotice,
                   replaceExisting: true,
                   attrs: {

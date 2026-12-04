@@ -1062,7 +1062,7 @@ router.post(
       });
 
       ctx.set("Content-Type", ExportContentType.Pdf);
-      ctx.attachment(`${slugify(document.titleWithDefault)}.pdf`);
+      ctx.attachment(`${slugify(document.displayTitle)}.pdf`);
       ctx.body = await renderHTMLToPDF(html);
       return;
     }

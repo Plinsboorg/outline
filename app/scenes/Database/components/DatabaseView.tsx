@@ -826,13 +826,13 @@ function DatabaseView({
               ))}
             {referencesDocument.backlinks
               .filter((doc) =>
-                doc.titleWithDefault
+                doc.displayTitle
                   .toLowerCase()
                   .includes(docsSearch.toLowerCase())
               )
               .map((doc) => (
                 <DocsItem key={doc.id} to={doc.path}>
-                  {doc.titleWithDefault}
+                  {doc.displayTitle}
                   <DocsBacklinkBadge>{t("backlink")}</DocsBacklinkBadge>
                 </DocsItem>
               ))}

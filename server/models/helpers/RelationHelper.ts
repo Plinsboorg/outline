@@ -3,7 +3,7 @@ import type { Transaction } from "sequelize";
 import type { DocumentProperties, Property } from "@shared/types";
 import { PropertyType } from "@shared/types";
 import { ValidationError } from "@server/errors";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import Database from "@server/models/Database";
 import Document from "@server/models/Document";
 
@@ -49,7 +49,7 @@ export class RelationHelper {
   public static async syncInverseProperties(
     database: Database,
     previousSchema: Property[],
-    options: { transaction?: Transaction; ctx?: APIContext } = {}
+    options: { transaction?: Transaction; ctx?: Context } = {}
   ): Promise<void> {
     const { transaction, ctx } = options;
     const current = this.bidirectionalRelations(database.dataSchema);
@@ -262,7 +262,7 @@ export class RelationHelper {
     database: Database,
     target: Database,
     transaction?: Transaction,
-    ctx?: APIContext
+    ctx?: Context
   ): Promise<void> {
     if (target.id === database.id) {
       return;

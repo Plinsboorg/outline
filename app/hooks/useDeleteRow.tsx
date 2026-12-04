@@ -40,7 +40,7 @@ export default function useDeleteRow(onDeleted?: (row: Document) => void) {
           >
             {t(
               "Are you sure you want to delete {{ rowName }}? A row is a document, so it moves to the trash and can be restored from there.",
-              { rowName: row.titleWithDefault }
+              { rowName: row.displayTitle }
             )}
           </ConfirmationDialog>
         ),

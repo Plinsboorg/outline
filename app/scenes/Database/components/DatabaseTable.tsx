@@ -1045,14 +1045,14 @@ const DatabaseTableRowCells = observer(function DatabaseTableRowCells_({
                     onClick={() => setIsRenaming(true)}
                     $wrap={wrappedColumnIds.has(TITLE_COLUMN_ID)}
                   >
-                    {document.titleWithDefault}
+                    {document.displayTitle}
                   </TitleText>
                 ) : (
                   <TitleLink
                     to={document.path}
                     $wrap={wrappedColumnIds.has(TITLE_COLUMN_ID)}
                   >
-                    {document.titleWithDefault}
+                    {document.displayTitle}
                   </TitleLink>
                 )}
                 {onPeekOpen ? (

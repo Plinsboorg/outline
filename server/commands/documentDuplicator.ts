@@ -115,7 +115,7 @@ async function duplicateRoots(
     recursive?: boolean;
   }
 ): Promise<Document[]> {
-  const { transaction } = ctx.state;
+  const { transaction } = ctx;
   const newDocuments: Document[] = [];
   const references = new Map<string, DocumentReference>();
   const originalCollections = new Map<string, Collection | null>();
@@ -345,7 +345,7 @@ async function duplicateRoots(
  * documents, so they come along whether or not the copy is recursive.
  */
 async function duplicateDatabaseFacet(
-  ctx: APIContext,
+  ctx: Context,
   {
     original,
     duplicatedId,
@@ -362,7 +362,7 @@ async function duplicateDatabaseFacet(
     newDocuments: Document[];
   }
 ) {
-  const { transaction } = ctx.state;
+  const { transaction } = ctx;
   const facet = await Database.findByPk(original.id, { transaction });
   if (!facet) {
     return;
@@ -375,7 +375,7 @@ async function duplicateDatabaseFacet(
       views: facet.views,
       titleName: facet.titleName,
       teamId: facet.teamId,
-      createdById: ctx.state.auth.user.id,
+      createdById: ctx.auth.user.id,
     },
     { transaction }
   );
@@ -425,7 +425,7 @@ async function rowsWhere(
  * arrangement of the original.
  */
 async function duplicateRows(
-  ctx: APIContext,
+  ctx: Context,
   {
     rows,
     databaseId,

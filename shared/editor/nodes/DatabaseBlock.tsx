@@ -139,17 +139,17 @@ export default class DatabaseBlock extends Node {
   }
 
   handleChangeDatabase =
-    (props: { node: ProsemirrorNode; getPos: () => number }) =>
+    (props: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
     (databaseId: string) =>
       this.setAttrs(props)({ databaseId });
 
   handleChangeView =
-    (props: { node: ProsemirrorNode; getPos: () => number }) =>
+    (props: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
     (viewId: string | null) =>
       this.setAttrs(props)({ viewId });
 
   handleChangeViewOverride =
-    (props: { node: ProsemirrorNode; getPos: () => number }) =>
+    (props: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
     (viewOverride: DataViewOverride | null) =>
       this.setAttrs(props)({
         // an override that changes nothing is stored as nothing, so the block
@@ -158,12 +158,12 @@ export default class DatabaseBlock extends Node {
       });
 
   handleChangeReadOnly =
-    (props: { node: ProsemirrorNode; getPos: () => number }) =>
+    (props: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
     (readOnly: boolean) =>
       this.setAttrs(props)({ readOnly });
 
   handleChangeViewIds =
-    (props: { node: ProsemirrorNode; getPos: () => number }) =>
+    (props: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
     (viewIds: string[]) =>
       this.setAttrs(props)({ viewIds });
 
@@ -227,12 +227,16 @@ export default class DatabaseBlock extends Node {
 
   /** Writes attributes onto this block's node, leaving the rest untouched. */
   private setAttrs =
-    ({ node, getPos }: { node: ProsemirrorNode; getPos: () => number }) =>
+    ({ node, getPos }: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
     (attrs: Record<string, unknown>) => {
       const { view } = this.editor;
       const { tr } = view.state;
+      const pos = getPos();
+      if (pos === undefined) {
+        return;
+      }
       view.dispatch(
-        tr.setNodeMarkup(getPos(), undefined, { ...node.attrs, ...attrs })
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs })
       );
     };
 }

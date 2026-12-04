@@ -90,7 +90,7 @@ function useMoveDocument() {
           >
             {t(
               "{{ documentName }} will no longer have the properties of its database. Their values are kept as text at the end of the document, but the properties themselves cannot be brought back by moving it in again.",
-              { documentName: document.titleWithDefault }
+              { documentName: document.displayTitle }
             )}
           </ConfirmationDialog>
         ),

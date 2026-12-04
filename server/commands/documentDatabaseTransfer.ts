@@ -3,7 +3,7 @@ import { TextEditMode } from "@shared/types";
 import { InvalidRequestError } from "@server/errors";
 import { Database, Document } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 
 type Props = {
   /** The document being moved, with its changes not yet saved. */
@@ -32,10 +32,10 @@ type Props = {
  * @throws InvalidRequestError if a database is being moved into a database
  */
 export default async function documentDatabaseTransfer(
-  ctx: APIContext,
+  ctx: Context,
   { document, databaseId }: Props
 ): Promise<void> {
-  const { transaction } = ctx.state;
+  const { transaction } = ctx;
   const previousDatabaseId = document.databaseId ?? null;
 
   if (previousDatabaseId === databaseId) {

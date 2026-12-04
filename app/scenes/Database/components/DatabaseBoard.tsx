@@ -301,10 +301,10 @@ const BoardCard = observer(function BoardCard_({
         <RowTitleInput document={document} onDone={onTitleDone} />
       ) : onPeekOpen ? (
         <CardTitleButton type="button" onClick={() => onPeekOpen(document.id)}>
-          {document.titleWithDefault}
+          {document.displayTitle}
         </CardTitleButton>
       ) : (
-        <CardTitle to={document.path}>{document.titleWithDefault}</CardTitle>
+        <CardTitle to={document.path}>{document.displayTitle}</CardTitle>
       )}
       {cardProperties.map((item) => {
         const value = document.propertyValue(item.id);

@@ -1,4 +1,4 @@
-import Router from "koa-router";
+import Router from "@koa/router";
 import { Op } from "sequelize";
 import type { Property } from "@shared/types";
 import { PropertyType, TeamPreference } from "@shared/types";
@@ -16,14 +16,14 @@ import { Collection, Database, Document } from "@server/models";
 import { RelationHelper } from "@server/models/helpers/RelationHelper";
 import { authorize } from "@server/policies";
 import { presentDatabase, presentPolicies } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import * as T from "./schema";
 
 const router = new Router();
 
 /** Rejects the request when document databases are not enabled for the team. */
-function authorizeFeature(ctx: APIContext) {
-  const { user } = ctx.state.auth;
+function authorizeFeature(ctx: Context) {
+  const { user } = ctx.auth;
   if (!user.team.getPreference(TeamPreference.DocumentDatabases)) {
     throw ValidationError("Document databases are currently disabled");
   }
@@ -59,9 +59,9 @@ router.post(
   "databases.list",
   auth(),
   validate(T.DatabasesListSchema),
-  async (ctx: APIContext<T.DatabasesListReq>) => {
+  async (ctx: Context<T.DatabasesListReq>) => {
     const { collectionId, archived } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
     authorizeFeature(ctx);
 
     const databases = await Database.findAll({
@@ -70,14 +70,14 @@ router.post(
     });
 
     // the anchor documents carry location and archived state, and loading
-    // them through the membership scope lets the presented policies see the
+    // them through the access gate lets the presented policies see the
     // user's access to documents in private collections. A requested
     // collection is intersected with the readable ones rather than trusted.
     const readableCollectionIds = await user.collectionIds();
     const collectionIds = collectionId
       ? readableCollectionIds.filter((id) => id === collectionId)
       : readableCollectionIds;
-    const anchors = await Document.withMembershipScope(user.id).findAll({
+    const anchors = await Document.findAllWithCtx(ctx, {
       where: {
         id: databases.map((database) => database.id),
         collectionId: collectionIds,
@@ -102,9 +102,9 @@ router.post(
   "databases.info",
   auth(),
   validate(T.DatabasesInfoSchema),
-  async (ctx: APIContext<T.DatabasesInfoReq>) => {
+  async (ctx: Context<T.DatabasesInfoReq>) => {
     const { id } = ctx.input.body;
-    const { user } = ctx.state.auth;
+    const { user } = ctx.auth;
     authorizeFeature(ctx);
 
     const database = await Database.findByPk(id);
@@ -127,11 +127,11 @@ router.post(
   auth(),
   validate(T.DatabasesCreateSchema),
   transaction(),
-  async (ctx: APIContext<T.DatabasesCreateReq>) => {
+  async (ctx: Context<T.DatabasesCreateReq>) => {
     const { collectionId, parentDocumentId, name, icon, color, dataSchema } =
       ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     authorizeFeature(ctx);
 
     // a database is created wherever a document can be: at a collection root
@@ -187,10 +187,10 @@ router.post(
   auth(),
   validate(T.DatabasesUpdateSchema),
   transaction(),
-  async (ctx: APIContext<T.DatabasesUpdateReq>) => {
+  async (ctx: Context<T.DatabasesUpdateReq>) => {
     const { id, titleName, dataSchema, views } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     authorizeFeature(ctx);
 
     const database = await Database.findByPk(id, {
@@ -280,10 +280,10 @@ router.post(
   auth(),
   validate(T.DatabasesMoveRowSchema),
   transaction(),
-  async (ctx: APIContext<T.DatabasesMoveRowReq>) => {
+  async (ctx: Context<T.DatabasesMoveRowReq>) => {
     const { id, documentId, index, parentDocumentId } = ctx.input.body;
-    const { user } = ctx.state.auth;
-    const { transaction } = ctx.state;
+    const { user } = ctx.auth;
+    const { transaction } = ctx;
     authorizeFeature(ctx);
 
     const database = await Database.findByPk(id, { transaction });

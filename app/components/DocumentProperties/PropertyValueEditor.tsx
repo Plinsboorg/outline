@@ -648,7 +648,7 @@ const RelationValueEditor = observer(function RelationValueEditor_({
     .filter((document) => !!document)
     .map((document) => ({
       type: "item" as const,
-      label: document.titleWithDefault,
+      label: document.displayTitle,
       value: document.id,
     }));
 
@@ -661,7 +661,7 @@ const RelationValueEditor = observer(function RelationValueEditor_({
         }
         return (
           <Chip key={id}>
-            {document.titleWithDefault}
+            {document.displayTitle}
             {!readOnly && (
               <ChipRemove
                 type="button"
