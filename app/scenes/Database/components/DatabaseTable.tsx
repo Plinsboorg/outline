@@ -5,6 +5,7 @@ import {
   PointerSensor,
   closestCenter,
   useSensor,
+  useDndMonitor,
   useSensors,
 } from "@dnd-kit/core";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
@@ -44,6 +45,7 @@ import PropertyValueEditor from "~/components/DocumentProperties/PropertyValueEd
 import Flex from "~/components/Flex";
 import NudeButton from "~/components/NudeButton";
 import usePolicy from "~/hooks/usePolicy";
+import { isCoarsePointer } from "~/utils/touch";
 import DatabaseAddProperty from "./DatabaseAddProperty";
 import DatabasePropertyMenu from "./DatabasePropertyMenu";
 import DatabaseRowMenu from "./DatabaseRowMenu";
@@ -475,7 +477,11 @@ function DatabaseTable({
   // container when the columns do not fill it, with the trailing controls
   // column absorbing the difference.
   const totalWidth =
-    (hasGripColumn ? GRIP_COLUMN_WIDTH : 0) +
+    (hasGripColumn
+      ? isCoarsePointer()
+        ? TOUCH_GRIP_COLUMN_WIDTH
+        : GRIP_COLUMN_WIDTH
+      : 0) +
     (hasControlsColumn ? CONTROLS_COLUMN_WIDTH : 0) +
     columnIds.reduce((sum, id) => {
       const stored = widthFor(id);
@@ -546,6 +552,28 @@ function DatabaseTable({
  * One column header: the property name, opening the property settings menu on
  * click, with a grip along the top edge to drag the column to a new position.
  */
+/**
+ * Open state of a column's settings menu. The column's grip is shown while the
+ * menu is open, so on a touch screen it can be found and grabbed; the menu
+ * closes once that column starts being dragged.
+ *
+ * @param columnId The id of the column the menu belongs to.
+ * @returns Whether the menu is open, and a setter for it.
+ */
+function useColumnMenuState(
+  columnId: string
+): [boolean, (open: boolean) => void] {
+  const [isOpen, setOpen] = React.useState(false);
+  useDndMonitor({
+    onDragStart: ({ active }) => {
+      if (active.id === columnId) {
+        setOpen(false);
+      }
+    },
+  });
+  return [isOpen, setOpen];
+}
+
 function DatabaseTableHeader({
   databaseId,
   property,
@@ -585,6 +613,7 @@ function DatabaseTableHeader({
     activeIndex,
     overIndex,
   } = useSortable({ id: property.id, disabled: !isSortable });
+  const [isMenuOpen, setMenuOpen] = useColumnMenuState(property.id);
 
   // columns do not slide out of the way while dragging — the insertion point
   // is shown as a line on the edge of the column being dropped onto instead
@@ -624,6 +653,8 @@ function DatabaseTableHeader({
         <ColumnGrip
           {...attributes}
           {...listeners}
+          data-column-grip
+          $menuOpen={isMenuOpen || isDragging}
           aria-label={t("Reorder column")}
           onClick={(ev: React.MouseEvent) => ev.stopPropagation()}
         />
@@ -650,6 +681,8 @@ function DatabaseTableHeader({
           wrap={wrap}
           onToggleWrap={onToggleWrap}
           onDelete={() => onDeleteProperty(property.id)}
+          open={isMenuOpen}
+          onOpenChange={setMenuOpen}
         >
           {headerContent}
         </DatabasePropertyMenu>
@@ -684,6 +717,10 @@ const DEFAULT_TITLE_WIDTH = 220;
 
 /** The width of the leading row-grip column. */
 const GRIP_COLUMN_WIDTH = 20;
+
+/** The width of the row-grip column on touch screens, where the grip is
+ * always shown and must be large enough to grab with a finger. */
+const TOUCH_GRIP_COLUMN_WIDTH = 36;
 
 /** The base width of the trailing controls column, which also absorbs any
  * width left over when the columns do not fill the container. */
@@ -745,6 +782,7 @@ function DatabaseTableTitleHeader({
     activeIndex,
     overIndex,
   } = useSortable({ id: TITLE_COLUMN_ID, disabled: !isSortable });
+  const [isMenuOpen, setMenuOpen] = useColumnMenuState(TITLE_COLUMN_ID);
 
   const isDropTarget = activeIndex !== -1 && overIndex === index && !isDragging;
   const dropSide = isDropTarget
@@ -787,6 +825,8 @@ function DatabaseTableTitleHeader({
         <ColumnGrip
           {...attributes}
           {...listeners}
+          data-column-grip
+          $menuOpen={isMenuOpen || isDragging}
           aria-label={t("Reorder column")}
           onClick={(ev: React.MouseEvent) => ev.stopPropagation()}
         />
@@ -807,6 +847,8 @@ function DatabaseTableTitleHeader({
           onSetSort={(direction) => onSetSort(TITLE_COLUMN_ID, direction)}
           wrap={wrap}
           onToggleWrap={onToggleWrap}
+          open={isMenuOpen}
+          onOpenChange={setMenuOpen}
         >
           {headerContent}
         </DatabasePropertyMenu>
@@ -1106,6 +1148,25 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
     animateLayoutChanges: () => false,
   });
 
+  // on touch screens the grip is hidden until its cell is tapped, and hides
+  // again on the next tap anywhere else
+  const gripCellRef = React.useRef<HTMLTableCellElement>(null);
+  const [isGripRevealed, setGripRevealed] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isGripRevealed) {
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!gripCellRef.current?.contains(event.target as Node)) {
+        setGripRevealed(false);
+      }
+    };
+    window.document.addEventListener("pointerdown", handlePointerDown);
+    return () =>
+      window.document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isGripRevealed]);
+
   // the grip is the row's only focusable handle, so it doubles as the row
   // selection that Delete acts on. Keydown is taken on the row rather than the
   // grip so it cannot shadow the drag sensor's own key handling, and the
@@ -1135,11 +1196,12 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
       onKeyDown={handleKeyDown}
     >
       {isSortable && (
-        <GripCell>
+        <GripCell ref={gripCellRef} onClick={() => setGripRevealed(true)}>
           <RowGrip
             {...attributes}
             {...listeners}
             data-row-grip=""
+            $revealed={isGripRevealed || isDragging}
             aria-label={t("Reorder row")}
           />
         </GripCell>
@@ -1236,9 +1298,14 @@ const ControlsCell = styled.th`
 
 const GripHeaderCell = styled.th`
   border-bottom: 1px solid ${s("divider")};
-  width: 20px;
-  min-width: 20px;
+  width: ${GRIP_COLUMN_WIDTH}px;
+  min-width: ${GRIP_COLUMN_WIDTH}px;
   padding: 0;
+
+  @media (pointer: coarse) {
+    width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+    min-width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+  }
 `;
 
 const Row = styled.tr<{ $dragging?: boolean; $depth?: number }>`
@@ -1273,9 +1340,14 @@ const Cell = styled.td<{ $wrap?: boolean }>`
 
 const GripCell = styled.td`
   padding: 0;
-  width: 20px;
-  min-width: 20px;
+  width: ${GRIP_COLUMN_WIDTH}px;
+  min-width: ${GRIP_COLUMN_WIDTH}px;
   vertical-align: middle;
+
+  @media (pointer: coarse) {
+    width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+    min-width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+  }
 `;
 
 /** The trailing cell of a body row, holding that row's overflow menu. */
@@ -1316,19 +1388,63 @@ const grip = css`
   }
 `;
 
-const RowGrip = styled.button.attrs({ type: "button" })`
+const RowGrip = styled.button.attrs({ type: "button" })<{
+  $revealed: boolean;
+}>`
   ${grip}
   display: block;
   width: 4px;
   height: 16px;
   margin: 0 auto;
+  /* a drag, not a scroll of the table, when grabbed with a finger */
+  touch-action: none;
 
   ${Row}:hover & {
     opacity: 1;
   }
+
+  /* on touch screens there is no hover to reveal the grip: it shows once its
+     cell is tapped, inside a target large enough for a finger. A tap also
+     leaves a sticky :hover behind, which must not reveal it. */
+  @media (pointer: coarse) {
+    position: relative;
+    width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+    height: 36px;
+
+    &,
+    &:hover,
+    &:focus-visible,
+    ${Row}:hover & {
+      opacity: ${(props) => (props.$revealed ? 1 : 0)};
+    }
+
+    &,
+    &:hover,
+    &:focus-visible {
+      background: transparent;
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 6px;
+      height: 22px;
+      border-radius: 3px;
+      background: ${s("textTertiary")};
+    }
+
+    &:active::before {
+      background: ${s("accent")};
+    }
+  }
 `;
 
-const ColumnGrip = styled.button.attrs({ type: "button" })`
+const ColumnGrip = styled.button.attrs({ type: "button" })<{
+  $menuOpen: boolean;
+}>`
   ${grip}
   position: absolute;
   top: 2px;
@@ -1337,9 +1453,40 @@ const ColumnGrip = styled.button.attrs({ type: "button" })`
   width: 16px;
   height: 4px;
   z-index: 2;
+  /* a drag, not a scroll of the table, when grabbed with a finger */
+  touch-action: none;
+  opacity: ${(props) => (props.$menuOpen ? 1 : 0)};
 
   ${HeaderCell}:hover & {
     opacity: 1;
+  }
+
+  /* on touch screens there is no hover to reveal the grip, so it shows only
+     while the column's menu is open, as a target large enough for a finger */
+  @media (pointer: coarse) {
+    display: ${(props) => (props.$menuOpen ? "block" : "none")};
+    top: 0;
+    width: 56px;
+    height: 24px;
+    opacity: 1;
+
+    &,
+    &:hover,
+    &:focus-visible {
+      background: transparent;
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 36px;
+      height: 6px;
+      border-radius: 3px;
+      background: ${s("accent")};
+    }
   }
 `;
 
