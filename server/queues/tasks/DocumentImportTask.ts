@@ -109,7 +109,8 @@ export default class DocumentImportTask extends BaseTask<Props> {
       ) {
         // a database lives wherever its anchor document does, so the
         // collection's databases are the facets of its documents
-        const anchors = await Document.unscoped().findAll({
+        const anchors = await Document.unsafeFindAll({
+          scope: null,
           attributes: ["id"],
           where: { collectionId },
         });

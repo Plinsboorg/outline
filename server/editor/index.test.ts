@@ -150,7 +150,7 @@ describe("database block", () => {
   const databaseId = "11111111-1111-4111-8111-111111111111";
   const viewId = "22222222-2222-4222-8222-222222222222";
 
-  test("round-trips through markdown", () => {
+  it("round-trips through markdown", () => {
     const markdown = `Before
 
 [Database](database://${databaseId}/${viewId})
@@ -179,7 +179,7 @@ After`;
     expect(reblock?.attrs.viewId).toEqual(viewId);
   });
 
-  test("round-trips without a view id", () => {
+  it("round-trips without a view id", () => {
     const ast = parser.parse(`[Database](database://${databaseId})`);
     const block = ast
       ?.toJSON()
@@ -191,7 +191,7 @@ After`;
     expect(output.trim()).toBe(`[Database](database://${databaseId})`);
   });
 
-  test("does not parse regular links as database blocks", () => {
+  it("does not parse regular links as database blocks", () => {
     const ast = parser.parse("[link](https://example.com)");
     const block = ast
       ?.toJSON()

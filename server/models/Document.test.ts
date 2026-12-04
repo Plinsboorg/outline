@@ -1244,7 +1244,7 @@ describe("properties", () => {
     return { team, user, collection, database, statusId, priorityId };
   };
 
-  test("should coerce values against the database schema on save", async () => {
+  it("should coerce values against the database schema on save", async () => {
     const { team, user, collection, database, statusId, priorityId } =
       await buildDatabaseCollection();
     const document = await buildDocument({
@@ -1267,7 +1267,7 @@ describe("properties", () => {
     });
   });
 
-  test("should drop values that do not match the property type", async () => {
+  it("should drop values that do not match the property type", async () => {
     const { team, user, collection, database, statusId, priorityId } =
       await buildDatabaseCollection();
     const document = await buildDocument({
@@ -1286,7 +1286,7 @@ describe("properties", () => {
     expect(document.properties).toEqual({});
   });
 
-  test("should drop all properties when the document is not a database row", async () => {
+  it("should drop all properties when the document is not a database row", async () => {
     const document = await buildDocument();
     document.properties = { [randomUUID()]: "value" };
     await document.save();
@@ -1294,7 +1294,7 @@ describe("properties", () => {
     expect(document.properties).toEqual({});
   });
 
-  test("should get and set values through the accessors", async () => {
+  it("should get and set values through the accessors", async () => {
     const { team, user, collection, database, statusId } =
       await buildDatabaseCollection();
     const document = await buildDocument({
@@ -1312,7 +1312,7 @@ describe("properties", () => {
     expect(document.getProperty(statusId)).toEqual("done");
   });
 
-  test("should unset a value when set to null", async () => {
+  it("should unset a value when set to null", async () => {
     const { team, user, collection, database, statusId } =
       await buildDatabaseCollection();
     const document = await buildDocument({
@@ -1356,7 +1356,7 @@ describe("#nextDatabaseIndex", () => {
     return { team, user, collection, database, addRow };
   };
 
-  test("should return an index for the first row of a database", async () => {
+  it("should return an index for the first row of a database", async () => {
     const { database } = await buildRows();
 
     const index = await Document.nextDatabaseIndex(database.id);
@@ -1364,7 +1364,7 @@ describe("#nextDatabaseIndex", () => {
     expect(index.length).toBeGreaterThan(0);
   });
 
-  test("should return an index sorting after the last row", async () => {
+  it("should return an index sorting after the last row", async () => {
     const { database, addRow } = await buildRows();
 
     const first = await Document.nextDatabaseIndex(database.id);
@@ -1374,7 +1374,7 @@ describe("#nextDatabaseIndex", () => {
     expect(second > first).toBe(true);
   });
 
-  test("should keep appended indexes increasing and short", async () => {
+  it("should keep appended indexes increasing and short", async () => {
     const { database, addRow } = await buildRows();
 
     let previous: string | null = null;
@@ -1388,7 +1388,7 @@ describe("#nextDatabaseIndex", () => {
     }
   });
 
-  test("should ignore rows that have never been ordered", async () => {
+  it("should ignore rows that have never been ordered", async () => {
     const { database, addRow } = await buildRows();
     await addRow(null);
 
@@ -1399,7 +1399,7 @@ describe("#nextDatabaseIndex", () => {
     expect(second > first).toBe(true);
   });
 
-  test("should ignore rows of other databases", async () => {
+  it("should ignore rows of other databases", async () => {
     const { team, user, collection, database, addRow } = await buildRows();
     const other = await buildDatabase({
       teamId: team.id,

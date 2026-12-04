@@ -60,7 +60,7 @@ export class RollupHelper {
     );
     const related =
       referencedIds.length > 0
-        ? await Document.findAll({
+        ? await Document.unsafeFindAll({
             attributes: ["id", "properties"],
             where: { id: referencedIds, teamId: documents[0].teamId },
             transaction: options.transaction,

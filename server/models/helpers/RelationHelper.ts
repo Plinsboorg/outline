@@ -169,7 +169,7 @@ export class RelationHelper {
         continue;
       }
 
-      const targets = await Document.findAll({
+      const targets = await Document.unsafeFindAll({
         where: { id: [...added, ...removed], teamId: document.teamId },
         transaction,
       });
@@ -222,7 +222,7 @@ export class RelationHelper {
         continue;
       }
 
-      const targets = await Document.findAll({
+      const targets = await Document.unsafeFindAll({
         where: { id: referenced, teamId: document.teamId },
         transaction,
       });

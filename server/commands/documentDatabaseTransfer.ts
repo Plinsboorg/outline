@@ -61,7 +61,7 @@ export default async function documentDatabaseTransfer(
     transaction,
   });
   const children = childDocumentIds.length
-    ? await Document.findAll({
+    ? await Document.unsafeFindAll({
         where: { id: childDocumentIds },
         transaction,
       })

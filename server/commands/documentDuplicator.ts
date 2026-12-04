@@ -305,7 +305,9 @@ async function duplicateRoots(
         ? (root.document.parentDocumentId ?? undefined)
         : root.parentDocumentId,
       publish: publish ?? !!root.document.publishedAt,
-      databaseId: isRowCopy ? (root.document.databaseId ?? undefined) : undefined,
+      databaseId: isRowCopy
+        ? (root.document.databaseId ?? undefined)
+        : undefined,
     });
 
     await duplicateDatabaseFacet(ctx, {
@@ -403,7 +405,8 @@ async function rowsWhere(
   where: { databaseId: string } | { id: string[] },
   transaction?: Transaction
 ): Promise<Document[]> {
-  return Document.unscoped().findAll({
+  return Document.unsafeFindAll({
+    scope: null,
     where: {
       ...where,
       deletedAt: null,

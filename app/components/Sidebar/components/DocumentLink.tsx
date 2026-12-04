@@ -337,39 +337,39 @@ const DocumentLink = observer(function DocumentLink({
   return (
     <>
       <DocumentRow
-      documentId={node.id}
-      document={document}
-      to={toPath}
-      depth={depth}
-      isDraft={isDraft}
-      scrollIntoViewIfNeeded={false}
-      icon={iconElement}
-      canEdit={canUpdate}
-      labelText={title}
-      onTitleChange={handleTitleChange}
-      editableTitleRef={editableTitleRef}
-      onEditingChange={setIsEditing}
-      expanded={expanded && !isDragging}
-      hasChildren={hasChildren || !!database}
-      onDisclosureClick={handleDisclosureClick}
-      onExpand={handleExpand}
-      onCollapse={handleCollapse}
-      dragRef={drag}
-      isDragging={isDragging}
-      isMoving={isMoving}
-      parentRef={parentRef}
-      dropToReparentRef={dropToReparent}
-      isActiveDropTarget={isOverReparent}
-      cursorBefore={cursorBefore}
-      cursorAfter={cursorAfter}
-      menu={menu}
-      menuOpen={menuOpen}
-      canCreateChild={can.createChildDocument}
-      onCreateChild={handleNewDoc}
-      contextAction={contextMenuAction}
-      isActiveOverride={isActiveCheck}
-      onClickIntent={handlePrefetch}
-    />
+        documentId={node.id}
+        document={document}
+        to={toPath}
+        depth={depth}
+        isDraft={isDraft}
+        scrollIntoViewIfNeeded={false}
+        icon={iconElement}
+        canEdit={canUpdate}
+        labelText={title}
+        onTitleChange={handleTitleChange}
+        editableTitleRef={editableTitleRef}
+        onEditingChange={setIsEditing}
+        expanded={expanded && !isDragging}
+        hasChildren={hasChildren || !!database}
+        onDisclosureClick={handleDisclosureClick}
+        onExpand={handleExpand}
+        onCollapse={handleCollapse}
+        dragRef={drag}
+        isDragging={isDragging}
+        isMoving={isMoving}
+        parentRef={parentRef}
+        dropToReparentRef={dropToReparent}
+        isActiveDropTarget={isOverReparent}
+        cursorBefore={cursorBefore}
+        cursorAfter={cursorAfter}
+        menu={menu}
+        menuOpen={menuOpen}
+        canCreateChild={can.createChildDocument}
+        onCreateChild={handleNewDoc}
+        contextAction={contextMenuAction}
+        isActiveOverride={isActiveCheck}
+        onClickIntent={handlePrefetch}
+      />
       {database && expanded && !isDragging && (
         <DatabaseRowLinks database={database} depth={childDepthFor(depth)} />
       )}

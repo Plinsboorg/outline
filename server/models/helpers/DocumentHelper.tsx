@@ -10,7 +10,6 @@ import {
 } from "@shared/editor/lib/ChangesetHelper";
 import { HeadingSlugger } from "@shared/editor/lib/headingToSlug";
 import textBetween from "@shared/editor/lib/textBetween";
-import { EditorStyleHelper } from "@shared/editor/styles/EditorStyleHelper";
 import { withTrailingNode } from "@shared/editor/lib/trailingNode";
 import type {
   DocumentProperties,

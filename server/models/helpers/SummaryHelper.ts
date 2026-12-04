@@ -64,7 +64,8 @@ export class SummaryHelper {
           ],
         };
 
-    const rows = (await Document.unscoped().findAll({
+    const rows = (await Document.unsafeFindAll({
+      scope: null,
       attributes: columns.map((column) => [
         Sequelize.literal(this.expression(column.propertyId, column.summary!)),
         `summary_${column.propertyId}`,

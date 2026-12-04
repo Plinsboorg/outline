@@ -94,9 +94,7 @@ export const DocumentTree = observer(function DocumentTree({
             // DatabaseRowLinks instead — it keeps them in the order the
             // database arranges them, and rendering them from both places
             // would show every row twice
-            const children = node.children.filter(
-              (child) => !child.databaseId
-            );
+            const children = node.children.filter((child) => !child.databaseId);
             // Show an unpublished draft below its parent while it is open.
             if (
               collection &&

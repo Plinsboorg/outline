@@ -69,18 +69,14 @@ router.post(
       order: [["createdAt", "ASC"]],
     });
 
-    // the anchor documents carry location and archived state, and loading
-    // them through the access gate lets the presented policies see the
-    // user's access to documents in private collections. A requested
-    // collection is intersected with the readable ones rather than trusted.
-    const readableCollectionIds = await user.collectionIds();
-    const collectionIds = collectionId
-      ? readableCollectionIds.filter((id) => id === collectionId)
-      : readableCollectionIds;
+    // the anchor documents carry location and archived state. Loading them
+    // through the access gate keeps databases in documents the user cannot
+    // read out of the list, and lets the presented policies see the user's
+    // access to documents in private collections.
     const anchors = await Document.findAllWithCtx(ctx, {
       where: {
         id: databases.map((database) => database.id),
-        collectionId: collectionIds,
+        ...(collectionId ? { collectionId } : {}),
         archivedAt: archived ? { [Op.ne]: null } : { [Op.is]: null },
       },
     });

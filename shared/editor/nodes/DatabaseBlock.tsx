@@ -227,7 +227,13 @@ export default class DatabaseBlock extends Node {
 
   /** Writes attributes onto this block's node, leaving the rest untouched. */
   private setAttrs =
-    ({ node, getPos }: { node: ProsemirrorNode; getPos: () => number | undefined }) =>
+    ({
+      node,
+      getPos,
+    }: {
+      node: ProsemirrorNode;
+      getPos: () => number | undefined;
+    }) =>
     (attrs: Record<string, unknown>) => {
       const { view } = this.editor;
       const { tr } = view.state;
