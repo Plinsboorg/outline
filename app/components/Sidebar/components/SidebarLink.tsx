@@ -319,6 +319,12 @@ const Link = styled.a<{
   user-select: none;
   white-space: nowrap;
   background: var(--background);
+
+  /* Fork: a long press starts a drag on touch screens, so it must not also
+     open the browser's link preview */
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+  }
   color: ${(props) =>
     props.$isActiveDrop ? props.theme.white : props.theme.sidebarText};
   font-size: 16px;

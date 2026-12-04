@@ -1,6 +1,7 @@
 import {
   DndContext,
   PointerSensor,
+  type PointerSensorProps,
   useDraggable,
   useSensor,
   useSensors,
@@ -42,7 +43,7 @@ export function DragAndDropProvider({ children }: Props) {
   const titleRef = useRef("");
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(LongPressTouchSensor, {
       activationConstraint: {
         distance: 5,
       },
@@ -54,9 +55,10 @@ export function DragAndDropProvider({ children }: Props) {
   // does not wrap the children, as its context changes on every move.
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
-      // Touch gestures scroll the sidebar and swipe it closed instead.
+      // Fork: touch is let through too. LongPressTouchSensor only starts a
+      // touch drag after a long press, so a swipe still scrolls the sidebar
+      // or swipes it closed.
       if (
-        event.pointerType === "touch" ||
         !(event.target instanceof Element) ||
         event.target.closest(EDITABLE_SELECTOR)
       ) {
@@ -160,6 +162,36 @@ export function DragAndDropProvider({ children }: Props) {
 
 type Activator = (node: HTMLElement, event: PointerEvent) => void;
 
+/**
+ * Fork addition. How long a finger must rest on a source before a touch drag
+ * starts, and how far it may move meanwhile; moving further is a scroll or a
+ * swipe and cancels the pending drag.
+ */
+const TOUCH_ACTIVATION = { delay: 300, tolerance: 8 };
+
+/**
+ * Fork addition. Pointer sensor that starts a mouse or pen drag after a short
+ * movement, as upstream does, and a touch drag after a long press.
+ */
+export class LongPressTouchSensor extends PointerSensor {
+  constructor(props: PointerSensorProps) {
+    const isTouch =
+      props.event instanceof PointerEvent &&
+      props.event.pointerType === "touch";
+    super(
+      isTouch
+        ? {
+            ...props,
+            options: {
+              ...props.options,
+              activationConstraint: TOUCH_ACTIVATION,
+            },
+          }
+        : props
+    );
+  }
+}
+
 const DRAGGABLE_ID = "drag-source";
 
 // Drags must not start from controls where the pointer selects text.
@@ -167,6 +199,12 @@ const EDITABLE_SELECTOR =
   "input, textarea, select, [contenteditable='true'], [role='textbox']";
 
 const POINTER_EVENTS = ["pointermove", "pointerup"];
+
+/**
+ * Fork addition. Set on the body during a drag, so that other gestures on the
+ * same pointer, such as swiping the sidebar closed, can stand down.
+ */
+export const DRAGGING_ATTRIBUTE = "data-drag-active";
 
 // Mouse hover and move handlers do not run during a drag, as with a native
 // drag. The drag itself is tracked with pointer events.
@@ -260,6 +298,10 @@ function startDragSession(
     event.stopPropagation();
   };
 
+  // Fork: a moving finger would otherwise scroll the page, and the browser
+  // cancels the pointer (and so the drag) once it takes over the gesture.
+  const preventDefault = (event: Event) => event.preventDefault();
+
   const stopPropagation = (event: Event) => event.stopPropagation();
 
   const handleWheel = (event: WheelEvent) => {
@@ -295,6 +337,8 @@ function startDragSession(
   }
   window.addEventListener("scroll", update, { capture: true, passive: true });
   window.addEventListener("click", handleClick, { capture: true });
+  window.addEventListener("touchmove", preventDefault, { passive: false });
+  document.body.setAttribute(DRAGGING_ATTRIBUTE, "");
   for (const type of MOUSE_EVENTS) {
     window.addEventListener(type, stopPropagation, { capture: true });
   }
@@ -307,6 +351,8 @@ function startDragSession(
       window.removeEventListener(type, handlePointerMove, { capture: true });
     }
     window.removeEventListener("scroll", update, { capture: true });
+    window.removeEventListener("touchmove", preventDefault);
+    document.body.removeAttribute(DRAGGING_ATTRIBUTE);
     for (const type of MOUSE_EVENTS) {
       window.removeEventListener(type, stopPropagation, { capture: true });
     }

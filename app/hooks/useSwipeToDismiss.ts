@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
+import { DRAGGING_ATTRIBUTE } from "~/components/DragAndDrop";
 
 interface Options {
   /** Whether the panel is open and can be swiped away. */
@@ -79,6 +80,11 @@ export function useSwipeToDismiss(
 
     const handlePointerMove = (event: PointerEvent) => {
       if (!start || !event.isPrimary) {
+        return;
+      }
+      // Fork: a long press started a sidebar drag, so this is not a swipe.
+      if (!isDragging && document.body.hasAttribute(DRAGGING_ATTRIBUTE)) {
+        start = null;
         return;
       }
       const dx = event.clientX - start.x;
