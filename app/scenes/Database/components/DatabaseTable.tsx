@@ -1148,6 +1148,25 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
     animateLayoutChanges: () => false,
   });
 
+  // on touch screens the grip is hidden until its cell is tapped, and hides
+  // again on the next tap anywhere else
+  const gripCellRef = React.useRef<HTMLTableCellElement>(null);
+  const [isGripRevealed, setGripRevealed] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isGripRevealed) {
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!gripCellRef.current?.contains(event.target as Node)) {
+        setGripRevealed(false);
+      }
+    };
+    window.document.addEventListener("pointerdown", handlePointerDown);
+    return () =>
+      window.document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isGripRevealed]);
+
   // the grip is the row's only focusable handle, so it doubles as the row
   // selection that Delete acts on. Keydown is taken on the row rather than the
   // grip so it cannot shadow the drag sensor's own key handling, and the
@@ -1177,11 +1196,12 @@ const DatabaseTableRow = observer(function DatabaseTableRow_({
       onKeyDown={handleKeyDown}
     >
       {isSortable && (
-        <GripCell>
+        <GripCell ref={gripCellRef} onClick={() => setGripRevealed(true)}>
           <RowGrip
             {...attributes}
             {...listeners}
             data-row-grip=""
+            $revealed={isGripRevealed || isDragging}
             aria-label={t("Reorder row")}
           />
         </GripCell>
@@ -1368,7 +1388,9 @@ const grip = css`
   }
 `;
 
-const RowGrip = styled.button.attrs({ type: "button" })`
+const RowGrip = styled.button.attrs({ type: "button" })<{
+  $revealed: boolean;
+}>`
   ${grip}
   display: block;
   width: 4px;
@@ -1381,13 +1403,20 @@ const RowGrip = styled.button.attrs({ type: "button" })`
     opacity: 1;
   }
 
-  /* on touch screens there is no hover to reveal the grip, so it is always
-     shown, inside a target large enough for a finger */
+  /* on touch screens there is no hover to reveal the grip: it shows once its
+     cell is tapped, inside a target large enough for a finger. A tap also
+     leaves a sticky :hover behind, which must not reveal it. */
   @media (pointer: coarse) {
     position: relative;
     width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
     height: 36px;
-    opacity: 1;
+
+    &,
+    &:hover,
+    &:focus-visible,
+    ${Row}:hover & {
+      opacity: ${(props) => (props.$revealed ? 1 : 0)};
+    }
 
     &,
     &:hover,
