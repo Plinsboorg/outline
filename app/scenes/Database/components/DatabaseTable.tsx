@@ -45,6 +45,7 @@ import PropertyValueEditor from "~/components/DocumentProperties/PropertyValueEd
 import Flex from "~/components/Flex";
 import NudeButton from "~/components/NudeButton";
 import usePolicy from "~/hooks/usePolicy";
+import { isCoarsePointer } from "~/utils/touch";
 import DatabaseAddProperty from "./DatabaseAddProperty";
 import DatabasePropertyMenu from "./DatabasePropertyMenu";
 import DatabaseRowMenu from "./DatabaseRowMenu";
@@ -476,7 +477,11 @@ function DatabaseTable({
   // container when the columns do not fill it, with the trailing controls
   // column absorbing the difference.
   const totalWidth =
-    (hasGripColumn ? GRIP_COLUMN_WIDTH : 0) +
+    (hasGripColumn
+      ? isCoarsePointer()
+        ? TOUCH_GRIP_COLUMN_WIDTH
+        : GRIP_COLUMN_WIDTH
+      : 0) +
     (hasControlsColumn ? CONTROLS_COLUMN_WIDTH : 0) +
     columnIds.reduce((sum, id) => {
       const stored = widthFor(id);
@@ -712,6 +717,10 @@ const DEFAULT_TITLE_WIDTH = 220;
 
 /** The width of the leading row-grip column. */
 const GRIP_COLUMN_WIDTH = 20;
+
+/** The width of the row-grip column on touch screens, where the grip is
+ * always shown and must be large enough to grab with a finger. */
+const TOUCH_GRIP_COLUMN_WIDTH = 36;
 
 /** The base width of the trailing controls column, which also absorbs any
  * width left over when the columns do not fill the container. */
@@ -1269,9 +1278,14 @@ const ControlsCell = styled.th`
 
 const GripHeaderCell = styled.th`
   border-bottom: 1px solid ${s("divider")};
-  width: 20px;
-  min-width: 20px;
+  width: ${GRIP_COLUMN_WIDTH}px;
+  min-width: ${GRIP_COLUMN_WIDTH}px;
   padding: 0;
+
+  @media (pointer: coarse) {
+    width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+    min-width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+  }
 `;
 
 const Row = styled.tr<{ $dragging?: boolean; $depth?: number }>`
@@ -1306,9 +1320,14 @@ const Cell = styled.td<{ $wrap?: boolean }>`
 
 const GripCell = styled.td`
   padding: 0;
-  width: 20px;
-  min-width: 20px;
+  width: ${GRIP_COLUMN_WIDTH}px;
+  min-width: ${GRIP_COLUMN_WIDTH}px;
   vertical-align: middle;
+
+  @media (pointer: coarse) {
+    width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+    min-width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+  }
 `;
 
 /** The trailing cell of a body row, holding that row's overflow menu. */
@@ -1355,9 +1374,42 @@ const RowGrip = styled.button.attrs({ type: "button" })`
   width: 4px;
   height: 16px;
   margin: 0 auto;
+  /* a drag, not a scroll of the table, when grabbed with a finger */
+  touch-action: none;
 
   ${Row}:hover & {
     opacity: 1;
+  }
+
+  /* on touch screens there is no hover to reveal the grip, so it is always
+     shown, inside a target large enough for a finger */
+  @media (pointer: coarse) {
+    position: relative;
+    width: ${TOUCH_GRIP_COLUMN_WIDTH}px;
+    height: 36px;
+    opacity: 1;
+
+    &,
+    &:hover,
+    &:focus-visible {
+      background: transparent;
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 6px;
+      height: 22px;
+      border-radius: 3px;
+      background: ${s("textTertiary")};
+    }
+
+    &:active::before {
+      background: ${s("accent")};
+    }
   }
 `;
 
