@@ -82,13 +82,27 @@ export function DragAndDropProvider({ children }: Props) {
       }
     };
 
+    // Fork: a moving finger would otherwise scroll the page during a touch
+    // drag, and the browser cancels the pointer, and so the drag, once it
+    // takes over the gesture. The listener must exist before the touch
+    // starts: browsers decide at touchstart whether a touch can be kept from
+    // scrolling, and scroll touches without a blocking listener anyway. This
+    // is what dnd-kit's TouchSensor.setup does too.
+    const handleTouchMove = (event: TouchEvent) => {
+      if (event.cancelable && document.body.hasAttribute(DRAGGING_ATTRIBUTE)) {
+        event.preventDefault();
+      }
+    };
+
     document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("touchmove", handleTouchMove, { passive: false });
     window.addEventListener("pointermove", handlePendingMove, {
       capture: true,
       passive: true,
     });
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("pointermove", handlePendingMove, {
         capture: true,
       });
@@ -298,10 +312,6 @@ function startDragSession(
     event.stopPropagation();
   };
 
-  // Fork: a moving finger would otherwise scroll the page, and the browser
-  // cancels the pointer (and so the drag) once it takes over the gesture.
-  const preventDefault = (event: Event) => event.preventDefault();
-
   const stopPropagation = (event: Event) => event.stopPropagation();
 
   const handleWheel = (event: WheelEvent) => {
@@ -337,7 +347,6 @@ function startDragSession(
   }
   window.addEventListener("scroll", update, { capture: true, passive: true });
   window.addEventListener("click", handleClick, { capture: true });
-  window.addEventListener("touchmove", preventDefault, { passive: false });
   document.body.setAttribute(DRAGGING_ATTRIBUTE, "");
   for (const type of MOUSE_EVENTS) {
     window.addEventListener(type, stopPropagation, { capture: true });
@@ -351,7 +360,6 @@ function startDragSession(
       window.removeEventListener(type, handlePointerMove, { capture: true });
     }
     window.removeEventListener("scroll", update, { capture: true });
-    window.removeEventListener("touchmove", preventDefault);
     document.body.removeAttribute(DRAGGING_ATTRIBUTE);
     for (const type of MOUSE_EVENTS) {
       window.removeEventListener(type, stopPropagation, { capture: true });
