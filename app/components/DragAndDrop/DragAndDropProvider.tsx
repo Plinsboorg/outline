@@ -199,7 +199,7 @@ type Activator = (node: HTMLElement, event: PointerEvent) => void;
  * starts, and how far it may move meanwhile; moving further is a scroll or a
  * swipe and cancels the pending drag.
  */
-const TOUCH_ACTIVATION = { delay: 300, tolerance: 8 };
+const TOUCH_ACTIVATION = { delay: 250, tolerance: 8 };
 
 /**
  * Fork addition. Pointer sensor that starts a mouse or pen drag after a short

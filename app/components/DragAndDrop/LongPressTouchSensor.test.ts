@@ -63,7 +63,7 @@ describe("LongPressTouchSensor", () => {
 
   it("starts a touch drag after a long press", () => {
     const { onStart } = press("touch");
-    vi.advanceTimersByTime(299);
+    vi.advanceTimersByTime(249);
     expect(onStart).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(onStart).toHaveBeenCalledTimes(1);
