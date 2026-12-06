@@ -72,6 +72,9 @@ export function DragAndDropProvider({ children }: Props) {
         source: found.source,
         pointer: { x: event.clientX, y: event.clientY },
       };
+      if (event.pointerType === "touch") {
+        watchTouchTarget(event.target);
+      }
       activatorRef.current(found.node, event);
     };
 
@@ -92,6 +95,21 @@ export function DragAndDropProvider({ children }: Props) {
       if (event.cancelable && document.body.hasAttribute(DRAGGING_ATTRIBUTE)) {
         event.preventDefault();
       }
+    };
+
+    // Fork: touch events keep targeting the element the touch started on,
+    // and once that element is replaced, for example when the pressed row
+    // re-renders as its prefetched document arrives, they no longer reach
+    // the window. Listening on the element itself still catches them.
+    const watchTouchTarget = (target: EventTarget) => {
+      const stop = () => {
+        target.removeEventListener("touchmove", handleTouchMove);
+        target.removeEventListener("touchend", stop);
+        target.removeEventListener("touchcancel", stop);
+      };
+      target.addEventListener("touchmove", handleTouchMove, { passive: false });
+      target.addEventListener("touchend", stop);
+      target.addEventListener("touchcancel", stop);
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
