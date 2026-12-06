@@ -164,7 +164,7 @@ export class DragDropManager {
 
   /**
    * Returns the nearest source connected to the element or one of its
-   * ancestors that can be dragged now.
+   * ancestors, if it can be dragged now.
    *
    * @param element The element where the drag starts.
    * @returns the source and its element, or undefined if none can be dragged.
@@ -174,13 +174,16 @@ export class DragDropManager {
   ): { source: DragSource; node: HTMLElement } | undefined {
     for (let node: Element | null = element; node; node = node.parentElement) {
       const source = this.sources.get(node);
-      if (
-        source &&
-        node instanceof HTMLElement &&
-        (source.getSpec().canDrag?.() ?? true)
-      ) {
-        return { source, node };
+      if (!source) {
+        continue;
       }
+      // Fork: the innermost source decides. When it cannot be dragged, the
+      // press does not fall through to an ancestor, which dragged the whole
+      // collection when a document inside it was pressed.
+      return node instanceof HTMLElement &&
+        (source.getSpec().canDrag?.() ?? true)
+        ? { source, node }
+        : undefined;
     }
     return undefined;
   }

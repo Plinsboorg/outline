@@ -307,7 +307,10 @@ export function useDragDocument(
         ) : undefined,
         collectionId: document?.collectionId || "",
       }) as DragObject,
-    canDrag: () => !!document?.isActive && !isEditing,
+    // Fork: a document that is not loaded yet can be dragged too. Sidebar
+    // nodes are active documents, and on touch screens nothing loads them
+    // before the press, as hover does with a mouse; the press prefetches it.
+    canDrag: () => (document ? document.isActive : true) && !isEditing,
   });
 
   return [{ isDragging }, dragRef] as const;

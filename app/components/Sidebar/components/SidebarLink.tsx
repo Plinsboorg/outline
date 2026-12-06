@@ -127,6 +127,20 @@ function SidebarLink({
   const theme = useTheme();
   const [isInteractive, setIsInteractive] = React.useState(false);
   const { handleMouseEnter, handleMouseLeave } = useClickIntent(onClickIntent);
+
+  // Fork: touch screens have no hover, so prefetch when a finger lands. A
+  // sidebar drag needs the document and its policies loaded, and a long press
+  // gives them time to arrive before the drag starts.
+  const { onPointerDown } = rest;
+  const handlePointerDown = React.useCallback(
+    (ev: React.PointerEvent<HTMLAnchorElement>) => {
+      if (ev.pointerType === "touch") {
+        onClickIntent?.();
+      }
+      onPointerDown?.(ev);
+    },
+    [onClickIntent, onPointerDown]
+  );
   const style = React.useMemo(
     () => ({
       paddingInlineStart: `${indentForDepth(depth || 0) - (icon ? 20 : 0)}px`,
@@ -229,6 +243,7 @@ function SidebarLink({
         className={className}
         ref={ref}
         {...rest}
+        onPointerDown={handlePointerDown}
       >
         {innerContent}
       </Link>
@@ -256,6 +271,7 @@ function SidebarLink({
       className={className}
       ref={ref}
       {...rest}
+      onPointerDown={handlePointerDown}
     >
       {innerContent}
     </Link>
