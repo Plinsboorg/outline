@@ -170,8 +170,8 @@ const DatabaseRowLink = observer(function DatabaseRowLink_({
   const parentRef = React.useRef<HTMLDivElement>(null);
   const [{ isOverReparent }, dropToReparent] = useDropToReparentDocument(
     row.asNavigationNode,
-    handleExpand,
-    parentRef
+    undefined,
+    handleExpand
   );
 
   const handleCreateSubItem = React.useCallback(
@@ -225,7 +225,7 @@ const DatabaseRowLink = observer(function DatabaseRowLink_({
         depth={depth}
         icon={iconElement}
         canEdit={can.update}
-        labelText={row.titleWithDefault}
+        labelText={row.displayTitle}
         onTitleChange={handleTitleChange}
         editableTitleRef={editableTitleRef}
         onEditingChange={setIsEditing}

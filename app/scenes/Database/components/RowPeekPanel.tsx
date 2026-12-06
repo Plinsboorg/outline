@@ -4,7 +4,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
-import breakpoint from "styled-components-breakpoint";
+import { breakpoint } from "@shared/styles/breakpoint";
 import { depths, s } from "@shared/styles";
 import type Document from "~/models/Document";
 import DocumentProperties from "~/components/DocumentProperties";
@@ -42,7 +42,7 @@ function RowPeekPanel({ document, onClose }: Props) {
       <Backdrop onClick={onClose}>
         <Panel onClick={(e) => e.stopPropagation()}>
           <Header>
-            <Title>{document.titleWithDefault}</Title>
+            <Title>{document.displayTitle}</Title>
             <Actions>
               <OpenFullPage to={document.path}>
                 {t("Open full page")} →

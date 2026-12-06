@@ -22,13 +22,13 @@ const buildSchema = (): Property[] => [
 ];
 
 describe("dataSchema", () => {
-  test("should default to an empty schema", async () => {
+  it("should default to an empty schema", async () => {
     const database = await buildDatabase();
     expect(database.dataSchema).toEqual([]);
     expect(database.views).toEqual([]);
   });
 
-  test("should reject an invalid schema", async () => {
+  it("should reject an invalid schema", async () => {
     const database = await buildDatabase();
     const missingFields = [{ id: "nope" }] as unknown as Property[];
     await expect(
@@ -43,7 +43,7 @@ describe("dataSchema", () => {
     ).rejects.toThrow();
   });
 
-  test("should reject a relation with no target database", async () => {
+  it("should reject a relation with no target database", async () => {
     const database = await buildDatabase();
     await expect(
       database.update({
@@ -54,7 +54,7 @@ describe("dataSchema", () => {
     ).rejects.toThrow();
   });
 
-  test("should get, upsert and remove properties", async () => {
+  it("should get, upsert and remove properties", async () => {
     const schema = buildSchema();
     const database = await buildDatabase({ dataSchema: schema });
 
@@ -76,7 +76,7 @@ describe("dataSchema", () => {
     expect(database.getProperty(schema[0].id)?.name).toBe("State");
   });
 
-  test("should remove view references when removing a property", async () => {
+  it("should remove view references when removing a property", async () => {
     const schema = buildSchema();
     const view: DataView = {
       id: randomUUID(),
@@ -128,13 +128,13 @@ describe("dataSchema", () => {
 });
 
 describe("views", () => {
-  test("should reject invalid views", async () => {
+  it("should reject invalid views", async () => {
     const database = await buildDatabase();
     const invalid = [{ id: "x" }] as unknown as DataView[];
     await expect(database.update({ views: invalid })).rejects.toThrow();
   });
 
-  test("should get, upsert and remove views", async () => {
+  it("should get, upsert and remove views", async () => {
     const database = await buildDatabase();
     const view: DataView = {
       id: randomUUID(),
@@ -155,7 +155,7 @@ describe("views", () => {
     expect(database.views).toEqual([]);
   });
 
-  test("should hold several views of the same type", async () => {
+  it("should hold several views of the same type", async () => {
     const database = await buildDatabase();
     const first: DataView = {
       id: randomUUID(),
@@ -174,7 +174,7 @@ describe("views", () => {
     expect(database.getView(second.id)?.name).toBe("Everyone");
   });
 
-  test("resolveView should prefer the named view, then the first", async () => {
+  it("resolveView should prefer the named view, then the first", async () => {
     const first: DataView = {
       id: randomUUID(),
       name: "First",
@@ -190,7 +190,7 @@ describe("views", () => {
     expect(database.resolveView().name).toBe("First");
   });
 
-  test("resolveView should build a table over all properties when none saved", async () => {
+  it("resolveView should build a table over all properties when none saved", async () => {
     const propertyId = randomUUID();
     const database = await buildDatabase({
       dataSchema: [{ id: propertyId, name: "Status", type: PropertyType.Text }],
@@ -201,7 +201,7 @@ describe("views", () => {
     expect(view.columns).toEqual([{ propertyId, visible: true }]);
   });
 
-  test("buildDefaultView should show every property", () => {
+  it("buildDefaultView should show every property", () => {
     const propertyId = randomUUID();
     const view = Database.buildDefaultView([
       { id: propertyId, name: "Status", type: PropertyType.Text },

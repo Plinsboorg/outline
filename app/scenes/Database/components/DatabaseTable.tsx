@@ -732,9 +732,7 @@ function cellsWithTitle(
   titleIndex: number,
   titleCell: React.ReactNode
 ): React.ReactNode[] {
-  const result = [...cells];
-  result.splice(titleIndex, 0, titleCell);
-  return result;
+  return [...cells.slice(0, titleIndex), titleCell, ...cells.slice(titleIndex)];
 }
 
 /** Builds the inline style pinning a column to its stored width, if any. */
@@ -1045,14 +1043,14 @@ const DatabaseTableRowCells = observer(function DatabaseTableRowCells_({
                     onClick={() => setIsRenaming(true)}
                     $wrap={wrappedColumnIds.has(TITLE_COLUMN_ID)}
                   >
-                    {document.titleWithDefault}
+                    {document.displayTitle}
                   </TitleText>
                 ) : (
                   <TitleLink
                     to={document.path}
                     $wrap={wrappedColumnIds.has(TITLE_COLUMN_ID)}
                   >
-                    {document.titleWithDefault}
+                    {document.displayTitle}
                   </TitleLink>
                 )}
                 {onPeekOpen ? (

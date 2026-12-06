@@ -26,6 +26,7 @@ type Props = {
     icon?: string;
     color?: string;
     fullWidth?: boolean;
+    ownerIds?: string[];
   };
   publish?: boolean;
   collectionId?: string | null;
@@ -89,7 +90,7 @@ export default class DocumentImportTask extends BaseTask<Props> {
         throw InvalidRequestError("one of key or content is required");
       }
 
-      const user = await User.findByPk(userId, {
+      const user = await User.scope("withTeam").findByPk(userId, {
         rejectOnEmpty: true,
       });
 
@@ -108,7 +109,8 @@ export default class DocumentImportTask extends BaseTask<Props> {
       ) {
         // a database lives wherever its anchor document does, so the
         // collection's databases are the facets of its documents
-        const anchors = await Document.unscoped().findAll({
+        const anchors = await Document.unsafeFindAll({
+          scope: null,
           attributes: ["id"],
           where: { collectionId },
         });
@@ -152,6 +154,7 @@ export default class DocumentImportTask extends BaseTask<Props> {
             icon: attributes?.icon ?? icon,
             color: attributes?.color,
             fullWidth: attributes?.fullWidth,
+            ownerIds: attributes?.ownerIds,
             text,
             state,
             publish,

@@ -308,7 +308,8 @@ class Database extends ParanoidModel<
       return;
     }
     // unscoped so draft rows are numbered too, and no joins are dragged in
-    const rows = await Document.unscoped().findAll({
+    const rows = await Document.unsafeFindAll({
+      scope: null,
       where: { databaseId: this.id },
       order: [["createdAt", "ASC"]],
       transaction,
@@ -349,7 +350,8 @@ class Database extends ParanoidModel<
     if (propertyIds.length === 0) {
       return;
     }
-    const rows = await Document.unscoped().findAll({
+    const rows = await Document.unsafeFindAll({
+      scope: null,
       where: { databaseId: this.id },
       transaction,
     });

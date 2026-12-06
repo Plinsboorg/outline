@@ -14,7 +14,7 @@ import Heading from "~/components/Heading";
 import { PopoverButton } from "~/components/IconPicker/components/PopoverButton";
 import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
-import lazyWithRetry from "~/utils/lazyWithRetry";
+import lazyWithRetry from "@shared/utils/lazyWithRetry";
 
 const IconPicker = lazyWithRetry(() => import("~/components/IconPicker"));
 
@@ -134,7 +134,7 @@ function DatabaseDocumentTitle({ document }: Props) {
             $editable={!!can.update}
             title={can.update ? t("Click to rename") : undefined}
           >
-            {document.titleWithDefault}
+            {document.displayTitle}
           </HeadingText>
         )}
       </FullWidthHeading>

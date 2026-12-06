@@ -3,7 +3,7 @@ import { PlusIcon } from "outline-icons";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
-import breakpoint from "styled-components-breakpoint";
+import { breakpoint } from "@shared/styles/breakpoint";
 import { s } from "@shared/styles";
 import PropertyValueLabel from "@shared/editor/components/PropertyValueLabel";
 import type { Property } from "@shared/types";
@@ -119,10 +119,10 @@ const GalleryCard = observer(function GalleryCard_({
         <RowTitleInput document={document} onDone={onTitleDone} />
       ) : onPeekOpen ? (
         <CardTitleButton type="button" onClick={() => onPeekOpen(document.id)}>
-          {document.titleWithDefault}
+          {document.displayTitle}
         </CardTitleButton>
       ) : (
-        <CardTitle to={document.path}>{document.titleWithDefault}</CardTitle>
+        <CardTitle to={document.path}>{document.displayTitle}</CardTitle>
       )}
       {properties.map((property) => {
         if (property.id === coverProperty?.id) {

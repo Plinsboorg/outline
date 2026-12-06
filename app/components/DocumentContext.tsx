@@ -8,6 +8,7 @@ import type { TextStats } from "~/hooks/useTextStats";
 import { getTextStats } from "~/hooks/useTextStats";
 import type Document from "~/models/Document";
 import type { Editor } from "~/editor";
+import type { ConnectionStatus } from "~/utils/multiplayer/CollaborationProvider";
 
 class DocumentContext {
   /** The current document */
@@ -32,6 +33,22 @@ class DocumentContext {
   /** The headings in the document */
   @observable
   headings: Heading[] = [];
+
+  /** The connection status of the collaboration provider */
+  @observable
+  multiplayerStatus: ConnectionStatus | undefined = undefined;
+
+  /** The close code of the collaboration connection, when it was closed with an error */
+  @observable
+  multiplayerErrorCode?: number = undefined;
+
+  /** Whether there are local edits the collaboration server has not confirmed */
+  @observable
+  hasUnsyncedChanges = false;
+
+  /** Whether edits are also stored in the browser, so they survive a reload */
+  @observable
+  hasLocalPersistence = true;
 
   constructor() {
     makeObservable(this);
@@ -83,6 +100,21 @@ class DocumentContext {
   };
 
   @action
+  setMultiplayerStatus = (status: ConnectionStatus, errorCode?: number) => {
+    this.multiplayerStatus = status;
+    this.multiplayerErrorCode = errorCode;
+  };
+
+  @action
+  setMultiplayerSyncState = (
+    hasUnsyncedChanges: boolean,
+    hasLocalPersistence: boolean
+  ) => {
+    this.hasUnsyncedChanges = hasUnsyncedChanges;
+    this.hasLocalPersistence = hasLocalPersistence;
+  };
+
+  @action
   updateState = () => {
     this.editorDoc = this.editor?.view.state.doc;
     this.updateHeadings();
@@ -105,7 +137,11 @@ class DocumentContext {
   }
 
   private updateTasks() {
-    const tasks = this.editor?.getTasks() ?? [];
+    // Without an editor, keep the task counts that the server sent.
+    if (!this.editor) {
+      return;
+    }
+    const tasks = this.editor.getTasks();
     const total = tasks.length ?? 0;
     const completed = tasks.filter((t) => t.completed).length ?? 0;
     this.document?.updateTasks(total, completed);

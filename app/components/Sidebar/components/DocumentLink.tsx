@@ -4,40 +4,36 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { match } from "react-router";
 import { useHistory } from "react-router-dom";
-import scrollIntoView from "scroll-into-view-if-needed";
 import Icon from "@shared/components/Icon";
 import type { NavigationNode } from "@shared/types";
 import { DocumentPermission, UserPreference } from "@shared/types";
 import { ProsemirrorDataHelper } from "@shared/utils/ProsemirrorDataHelper";
-import { sortNavigationNodes } from "@shared/utils/collections";
+import type { FlattenedTreeNode } from "@shared/utils/tree";
 import type Collection from "~/models/Collection";
 import type Document from "~/models/Document";
 import type GroupMembership from "~/models/GroupMembership";
 import type UserMembership from "~/models/UserMembership";
 import type { RefHandle } from "~/components/EditableTitle";
-import { useActiveSidebarContext } from "~/hooks/useActiveSidebarContext";
 import useBoolean from "~/hooks/useBoolean";
 import { useComputed } from "~/hooks/useComputed";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import { useDocumentMenuAction } from "~/hooks/useDocumentMenuAction";
-import useOnScreen from "~/hooks/useOnScreen";
 import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
 import DocumentMenu from "~/menus/DocumentMenu";
-import * as Scenes from "~/routes/scenes";
+import { preloadEditor } from "~/routes/scenes";
 import { documentEditPath } from "~/utils/routeHelpers";
+import { DocumentIcon } from "~/components/Icons/DocumentIcon";
 import {
   useDragDocument,
   useDropToReorderDocument,
   useDropToReparentDocument,
 } from "../hooks/useDragAndDrop";
-import { useIsDragActive, useSidebarScrollElement } from "./DragActiveContext";
 import { useSidebarExpansion } from "./SidebarExpansionContext";
 import DatabaseRowLinks from "./DatabaseRowLinks";
 import DocumentRow from "./DocumentRow";
 import DropCursor from "./DropCursor";
-import Folder from "./Folder";
-import { indentForDepth } from "./SidebarLink";
+import { childDepthFor, indentForDepth } from "./SidebarLink";
 import type { SidebarContextType } from "./SidebarContext";
 import { useSidebarContext } from "./SidebarContext";
 
@@ -45,18 +41,17 @@ type Props = {
   node: NavigationNode;
   collection?: Collection;
   membership?: UserMembership | GroupMembership;
-  activeDocument: Document | null | undefined;
   prefetchDocument?: (documentId: string) => Promise<Document | void>;
   isDraft?: boolean;
   depth: number;
   index: number;
   parentId?: string;
+  hasChildren: boolean;
   /**
-   * Positions directly after each ancestor whose subtree ends with this node,
-   * nearest first. They let a drop at the end of an expanded subtree land
-   * beside an ancestor instead of inside it.
+   * Ancestors whose subtree ends with this node, nearest first. A drop at the
+   * end of an expanded subtree can land beside one of them instead of inside.
    */
-  ancestorDropTargets?: DropTarget[];
+  trailingAncestors: FlattenedTreeNode[];
 };
 
 /** A position in the document tree that a dragged document can be dropped at. */
@@ -66,185 +61,7 @@ type DropTarget = {
   depth: number;
 };
 
-// Approximate rendered row height; used to reserve space for unmounted rows so
-// the scroll container stays the right height and IntersectionObserver triggers
-// correctly as the user scrolls.
-const ROW_HEIGHT = 30;
-
-// Pre-mount rows just outside the viewport so scrolling stays smooth and drop
-// targets exist a screen ahead when a drag starts.
-const ROOT_MARGIN = "300px 0px";
-
-const DocumentLink = observer(function DocumentLink(props: Props) {
-  const { node, collection, activeDocument } = props;
-  const { documents, databases } = useStores();
-  const expansion = useSidebarExpansion();
-  const expanded = expansion.isExpanded(node.id);
-  const isActiveDocument = activeDocument && activeDocument.id === node.id;
-  // a document sharing its id with a database anchors that database, and its
-  // rows are listed beneath it the way child documents would be
-  const database = databases.get(node.id);
-  const hasChildDocuments =
-    node.children.some((child) => !child.databaseId) ||
-    activeDocument?.parentDocumentId === node.id ||
-    !!database;
-  const sidebarContext = useSidebarContext();
-  const activeSidebarContext = useActiveSidebarContext();
-  const { fetchChildDocuments } = documents;
-
-  // Keep expansion/data effects on the outer so they run regardless of whether
-  // the heavy row content is currently mounted.
-  React.useEffect(() => {
-    if (expanded && !hasChildDocuments) {
-      expansion.collapse(node.id);
-    }
-  }, [expansion, expanded, hasChildDocuments, node.id]);
-
-  React.useEffect(() => {
-    if (
-      isActiveDocument &&
-      (hasChildDocuments || sidebarContext !== "collections")
-    ) {
-      void fetchChildDocuments(node.id);
-    }
-  }, [
-    fetchChildDocuments,
-    node.id,
-    hasChildDocuments,
-    sidebarContext,
-    isActiveDocument,
-  ]);
-
-  const insertDraftChild = !!(
-    activeDocument?.isDraft &&
-    activeDocument?.isActive &&
-    activeDocument?.parentDocumentId === node.id
-  );
-
-  const draftNavNode = insertDraftChild
-    ? activeDocument?.asNavigationNode
-    : undefined;
-
-  // rows sit in the document structure so that everything reading the tree
-  // sees them, but here they are listed by DatabaseRowLinks instead — it keeps
-  // them in the order the database arranges them, and rendering them from both
-  // places would show every row twice
-  const childDocuments = React.useMemo(
-    () => node.children.filter((child) => !child.databaseId),
-    [node.children]
-  );
-
-  const nodeChildren = React.useMemo(
-    () =>
-      collection && draftNavNode
-        ? sortNavigationNodes(
-            [draftNavNode, ...childDocuments],
-            collection.sort,
-            false
-          )
-        : childDocuments,
-    [draftNavNode, collection, childDocuments]
-  );
-
-  // The last child shares its bottom edge with this node's subtree, so a drop
-  // there may also target the position after this node or its ancestors.
-  const lastChildDropTargets = React.useMemo<DropTarget[]>(
-    () => [
-      {
-        parentDocumentId: props.parentId,
-        index: props.index + 1,
-        depth: props.depth,
-      },
-      ...(props.ancestorDropTargets ?? []),
-    ],
-    [props.parentId, props.index, props.depth, props.ancestorDropTargets]
-  );
-
-  // Visibility gate: only mount the heavy inner content when scrolled near the
-  // viewport, but keep it mounted while a drag is in progress so the dragged
-  // source (or a drop target the user is heading toward) isn't yanked.
-  const scrollRoot = useSidebarScrollElement();
-  const placeholderRef = React.useRef<HTMLDivElement>(null);
-  const observerOptions = React.useMemo(
-    () => ({ root: scrollRoot, rootMargin: ROOT_MARGIN }),
-    [scrollRoot]
-  );
-  const isOnScreen = useOnScreen(placeholderRef, observerOptions);
-  const isDragActive = useIsDragActive();
-  const [mounted, setMounted] = React.useState(false);
-
-  // Flip mount state during render (not in an effect) so the first paint
-  // already contains the row content when the placeholder is on screen,
-  // avoiding a blank frame.
-  if (isOnScreen && !mounted) {
-    setMounted(true);
-  } else if (!isOnScreen && !isDragActive && mounted) {
-    setMounted(false);
-  }
-
-  // The inner row's own scrollIntoView only fires while it is mounted, which
-  // skips active documents that are virtualized off-screen. Only scroll the tree
-  // that matches the navigation context so a document rendered in multiple
-  // contexts (collections/starred/shared) doesn't jump to an unexpected section;
-  // when no context is set, fall back to the collections tree alone.
-  React.useLayoutEffect(() => {
-    if (
-      isActiveDocument &&
-      (activeSidebarContext === sidebarContext ||
-        (!activeSidebarContext && sidebarContext === "collections")) &&
-      placeholderRef.current
-    ) {
-      scrollIntoView(placeholderRef.current, {
-        scrollMode: "if-needed",
-        behavior: "auto",
-        boundary: (parent) => parent.id !== "sidebar",
-      });
-    }
-  }, [isActiveDocument, sidebarContext, activeSidebarContext]);
-
-  return (
-    <>
-      <div ref={placeholderRef} style={{ minHeight: ROW_HEIGHT }}>
-        {mounted ? (
-          <DocumentLinkInner
-            {...props}
-            hasChildren={nodeChildren.length > 0 || !!database}
-          />
-        ) : null}
-      </div>
-      <Folder expanded={expanded}>
-        {database && (
-          <DatabaseRowLinks database={database} depth={props.depth + 1} />
-        )}
-        {nodeChildren.map((childNode, childIndex) => (
-          <DocumentLink
-            key={childNode.id}
-            collection={collection}
-            membership={props.membership}
-            node={childNode}
-            activeDocument={activeDocument}
-            prefetchDocument={props.prefetchDocument}
-            isDraft={childNode.isDraft}
-            depth={props.depth + 1}
-            index={childIndex}
-            parentId={node.id}
-            ancestorDropTargets={
-              childIndex === nodeChildren.length - 1
-                ? lastChildDropTargets
-                : undefined
-            }
-          />
-        ))}
-      </Folder>
-    </>
-  );
-});
-
-type InnerProps = Props & {
-  hasChildren: boolean;
-};
-
-const DocumentLinkInner = observer(function DocumentLinkInner({
+const DocumentLink = observer(function DocumentLink({
   node,
   collection,
   membership,
@@ -254,9 +71,9 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
   index,
   parentId,
   hasChildren,
-  ancestorDropTargets,
-}: InnerProps) {
-  const { documents } = useStores();
+  trailingAncestors,
+}: Props) {
+  const { documents, databases } = useStores();
   const { t } = useTranslation();
   const history = useHistory();
   const can = usePolicy(node.id);
@@ -268,6 +85,9 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
   const user = useCurrentUser();
   const expansion = useSidebarExpansion();
   const expanded = expansion.isExpanded(node.id);
+  // a document sharing its id with a database anchors that database, and its
+  // rows are listed beneath it the way child documents would be
+  const database = databases.get(node.id);
 
   const handleDisclosureClick = React.useCallback(
     (ev?: React.MouseEvent<HTMLElement>) => {
@@ -297,7 +117,7 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
   }, [expansion, node.id]);
 
   const handlePrefetch = React.useCallback(() => {
-    void Scenes.Document.preload();
+    preloadEditor();
     void prefetchDocument?.(node.id);
   }, [prefetchDocument, node]);
 
@@ -356,11 +176,18 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
   const icon = document?.icon || node.icon || node.emoji;
   const color = document?.color || node.color;
   const initial = document?.initial || node.title.charAt(0).toUpperCase();
+  const isEmpty = document?.isEmpty;
 
+  // Rows at the top level of a section show the default icon, so that they
+  // align with the other rows in the sidebar.
   const iconElement = React.useMemo(
     () =>
-      icon ? <Icon value={icon} color={color} initial={initial} /> : undefined,
-    [icon, color, initial]
+      icon ? (
+        <Icon value={icon} color={color} initial={initial} />
+      ) : depth === 0 ? (
+        <DocumentIcon empty={isEmpty} />
+      ) : undefined,
+    [icon, color, initial, depth, isEmpty]
   );
 
   const [{ isDragging }, drag] = useDragDocument(
@@ -373,8 +200,8 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
   const parentRef = React.useRef<HTMLDivElement>(null);
   const [{ isOverReparent }, dropToReparent] = useDropToReparentDocument(
     node,
-    handleExpand,
-    parentRef
+    collection,
+    handleExpand
   );
 
   // Fall back so document-only access (e.g. "Manage" on a parent) can reorder.
@@ -391,12 +218,19 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
   // dragged skips the position after itself, which would be a no-op.
   const targetsBelow = React.useMemo<DropTarget[]>(() => {
     if (expanded && hasChildren) {
-      return [{ parentDocumentId: node.id, index: 0, depth: depth + 1 }];
+      return [
+        { parentDocumentId: node.id, index: 0, depth: childDepthFor(depth) },
+      ];
     }
     const afterSelf = isDragging
       ? []
       : [{ parentDocumentId: parentId, index: index + 1, depth }];
-    return [...afterSelf, ...(ancestorDropTargets ?? [])];
+    const afterAncestors = trailingAncestors.map((ancestor) => ({
+      parentDocumentId: ancestor.parentId,
+      index: ancestor.index + 1,
+      depth: ancestor.depth,
+    }));
+    return [...afterSelf, ...afterAncestors];
   }, [
     expanded,
     hasChildren,
@@ -405,7 +239,7 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
     parentId,
     index,
     depth,
-    ancestorDropTargets,
+    trailingAncestors,
   ]);
 
   const title = document?.title || node.title || t("Untitled");
@@ -501,40 +335,45 @@ const DocumentLinkInner = observer(function DocumentLinkInner({
     : undefined;
 
   return (
-    <DocumentRow
-      documentId={node.id}
-      document={document}
-      to={toPath}
-      depth={depth}
-      isDraft={isDraft}
-      scrollIntoViewIfNeeded={false}
-      icon={iconElement}
-      canEdit={canUpdate}
-      labelText={title}
-      onTitleChange={handleTitleChange}
-      editableTitleRef={editableTitleRef}
-      onEditingChange={setIsEditing}
-      expanded={expanded && !isDragging}
-      hasChildren={hasChildren}
-      onDisclosureClick={handleDisclosureClick}
-      onExpand={handleExpand}
-      onCollapse={handleCollapse}
-      dragRef={drag}
-      isDragging={isDragging}
-      isMoving={isMoving}
-      parentRef={parentRef}
-      dropToReparentRef={dropToReparent}
-      isActiveDropTarget={isOverReparent}
-      cursorBefore={cursorBefore}
-      cursorAfter={cursorAfter}
-      menu={menu}
-      menuOpen={menuOpen}
-      canCreateChild={can.createChildDocument}
-      onCreateChild={handleNewDoc}
-      contextAction={contextMenuAction}
-      isActiveOverride={isActiveCheck}
-      onClickIntent={handlePrefetch}
-    />
+    <>
+      <DocumentRow
+        documentId={node.id}
+        document={document}
+        to={toPath}
+        depth={depth}
+        isDraft={isDraft}
+        scrollIntoViewIfNeeded={false}
+        icon={iconElement}
+        canEdit={canUpdate}
+        labelText={title}
+        onTitleChange={handleTitleChange}
+        editableTitleRef={editableTitleRef}
+        onEditingChange={setIsEditing}
+        expanded={expanded && !isDragging}
+        hasChildren={hasChildren || !!database}
+        onDisclosureClick={handleDisclosureClick}
+        onExpand={handleExpand}
+        onCollapse={handleCollapse}
+        dragRef={drag}
+        isDragging={isDragging}
+        isMoving={isMoving}
+        parentRef={parentRef}
+        dropToReparentRef={dropToReparent}
+        isActiveDropTarget={isOverReparent}
+        cursorBefore={cursorBefore}
+        cursorAfter={cursorAfter}
+        menu={menu}
+        menuOpen={menuOpen}
+        canCreateChild={can.createChildDocument}
+        onCreateChild={handleNewDoc}
+        contextAction={contextMenuAction}
+        isActiveOverride={isActiveCheck}
+        onClickIntent={handlePrefetch}
+      />
+      {database && expanded && !isDragging && (
+        <DatabaseRowLinks database={database} depth={childDepthFor(depth)} />
+      )}
+    </>
   );
 });
 

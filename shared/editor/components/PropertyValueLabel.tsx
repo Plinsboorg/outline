@@ -140,7 +140,7 @@ const RelationChip = observer(function RelationChip_({
   }
 
   return (
-    <DocumentChip to={document.path}>{document.titleWithDefault}</DocumentChip>
+    <DocumentChip to={document.path}>{document.displayTitle}</DocumentChip>
   );
 });
 

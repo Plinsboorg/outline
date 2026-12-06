@@ -1,12 +1,12 @@
 import { isEqual } from "es-toolkit/compat";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Waypoint } from "react-waypoint";
 import { toError } from "@shared/utils/error";
 import { Pagination } from "@shared/constants";
 import ArrowKeyNavigation from "~/components/ArrowKeyNavigation";
 import DelayedMount from "~/components/DelayedMount";
 import PlaceholderList from "~/components/List/Placeholder";
+import { Waypoint } from "~/components/Waypoint";
 import useCurrentUser from "~/hooks/useCurrentUser";
 import usePrevious from "~/hooks/usePrevious";
 import { dateToHeading } from "~/utils/date";
@@ -23,6 +23,13 @@ export interface PaginatedItem {
   /** Creation timestamp of the item */
   createdAt?: string;
 }
+
+/** Fetch functions mapped to the options of their completed first pages. */
+const completedFetches = new WeakMap<object, Set<string>>();
+
+// oxlint-disable-next-line no-explicit-any
+const getOptionsKey = (options: Record<string, any> | undefined) =>
+  JSON.stringify(options ?? {});
 
 /**
  * Props for the PaginatedList component
@@ -48,13 +55,16 @@ interface Props<
   heading?: React.ReactNode;
 
   /** Content to display when the list is empty */
-  empty?: JSX.Element | null;
+  empty?: React.JSX.Element | null;
 
   /** Optional loading state content */
-  loading?: JSX.Element | null;
+  loading?: React.JSX.Element | null;
 
   /** Array of items to display in the list */
   items?: T[];
+
+  /** ID of an item that must be included in the rendered page. */
+  activeItemId?: string;
 
   /** CSS class name to apply to the list container */
   className?: string;
@@ -75,7 +85,7 @@ interface Props<
     error: Error;
     /** Function to retry the fetch operation */
     retry: () => void;
-  }) => JSX.Element;
+  }) => React.JSX.Element;
 
   /**
    * Function to render section headings (typically date-based)
@@ -96,7 +106,7 @@ interface Props<
   onEscape?: (ev: React.KeyboardEvent<HTMLDivElement>) => void;
 
   /** Reference to the list container element */
-  listRef?: React.RefObject<HTMLDivElement>;
+  listRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -112,6 +122,7 @@ const PaginatedList = <T extends PaginatedItem>({
   empty = null,
   loading = null,
   items = [],
+  activeItemId,
   className,
   renderItem,
   renderError,
@@ -120,20 +131,38 @@ const PaginatedList = <T extends PaginatedItem>({
   onEscape,
   listRef,
   ...rest
-}: Props<T>): JSX.Element | null => {
+}: Props<T>): React.JSX.Element | null => {
   const user = useCurrentUser({ rejectOnEmpty: false });
   const { t } = useTranslation();
 
   const [error, setError] = React.useState<Error | undefined>();
   const [isFetchingMore, setIsFetchingMore] = React.useState(false);
-  const [isFetching, setIsFetching] = React.useState(false);
+
+  // The mount effect starts the fetch, so start in the fetching state.
+  const [isFetching, setIsFetching] = React.useState(!!fetch);
+
+  // Cached items are only in order once this list has been fetched, items that
+  // other requests put in the store would otherwise move when the page lands.
   const [isFetchingInitial, setIsFetchingInitial] = React.useState(
-    !items?.length
+    () =>
+      !items?.length ||
+      (!!fetch && !completedFetches.get(fetch)?.has(getOptionsKey(options)))
   );
   const [fetchCounter, setFetchCounter] = React.useState(0);
   const [renderCount, setRenderCount] = React.useState(Pagination.defaultLimit);
   const [offset, setOffset] = React.useState(0);
   const [allowLoadMore, setAllowLoadMore] = React.useState(true);
+
+  React.useEffect(() => {
+    if (!activeItemId) {
+      return;
+    }
+
+    const activeIndex = items.findIndex((item) => item.id === activeItemId);
+    if (activeIndex >= 0) {
+      setRenderCount((count) => Math.max(count, activeIndex + 1));
+    }
+  }, [items, activeItemId]);
 
   const reset = React.useCallback(() => {
     setOffset(0);
@@ -167,6 +196,11 @@ const PaginatedList = <T extends PaginatedItem>({
 
       if (offset !== 0) {
         setRenderCount((prevCount) => prevCount + limit);
+      } else {
+        completedFetches.set(
+          fetch,
+          (completedFetches.get(fetch) ?? new Set()).add(getOptionsKey(options))
+        );
       }
 
       if (results.length === 0 || results.length < limit) {
@@ -219,7 +253,7 @@ const PaginatedList = <T extends PaginatedItem>({
     }
     // `fetchResults` changes identity as pagination advances, depending on it
     // here would re-run the initial fetch for every page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [fetch]);
 
   // Handle updates to fetch or options
